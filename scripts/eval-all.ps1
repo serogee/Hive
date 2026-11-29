@@ -1,7 +1,7 @@
 # Runs the evaluation: the accuracy tests, then the network tests against a phone host and Cloud Run.
 # Usage: .\run eval all --url <phone address> [--note "<conditions>"] [--drop firewall|software] [--no-cloud]
 # The firewall drop is the default and needs PowerShell opened as administrator.
-# The report goes to evaluation-reports\<date>-<commit>, which Git ignores.
+# The report goes to evaluation-reports\<date>-<commit>.
 . (Join-Path $PSScriptRoot 'common.ps1')
 
 $RuleName = 'Hive evaluation reconnect drop'

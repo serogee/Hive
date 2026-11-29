@@ -41,7 +41,7 @@ Options:
 
 ## The report
 
-Each run writes a folder in `evaluation-reports`, which Git ignores. The folder is named by date and commit, such as `evaluation-reports\2026-11-29-874f2ad`. Another run with the same date and commit gets `-2`, then `-3`.
+Each run writes a folder in `evaluation-reports`. The folder is named by date and commit, such as `evaluation-reports\2026-11-29-874f2ad`. Another run with the same date and commit gets `-2`, then `-3`.
 
 - `evaluation-report-<date>.md`: the results table with the target, the result, and PASS or FAIL for each mode, and the date, version, commit, servers, and conditions.
 - `summary-<date>.csv`: the same table, for Word or Excel.

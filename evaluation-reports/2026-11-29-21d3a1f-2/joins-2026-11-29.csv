@@ -1,0 +1,12 @@
+mode,attempt,milliseconds,within 5 s,ok,error
+Cloud Run,warm-up,468,true,true,
+Cloud Run,1,432,true,true,
+Cloud Run,2,432,true,true,
+Cloud Run,3,432,true,true,
+Cloud Run,4,434,true,true,
+Cloud Run,5,442,true,true,
+Cloud Run,6,425,true,true,
+Cloud Run,7,444,true,true,
+Cloud Run,8,456,true,true,
+Cloud Run,9,435,true,true,
+Cloud Run,10,438,true,true,

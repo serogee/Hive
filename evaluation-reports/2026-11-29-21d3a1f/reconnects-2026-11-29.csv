@@ -1,0 +1,12 @@
+mode,attempt,milliseconds,within 10 s,ok,error
+phone host,warm-up,67,true,true,
+phone host,1,51,true,true,
+phone host,2,60,true,true,
+phone host,3,65,true,true,
+phone host,4,47,true,true,
+phone host,5,63,true,true,
+phone host,6,42,true,true,
+phone host,7,90,true,true,
+phone host,8,43,true,true,
+phone host,9,46,true,true,
+phone host,10,143,true,true,
