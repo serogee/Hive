@@ -80,6 +80,7 @@ fun QuizRoomScreen(
     onCreateRoom: () -> Unit,
     onStackCreated: (StackId) -> Unit,
     onSignIn: () -> Unit,
+    onScan: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val scope = rememberCoroutineScope()
@@ -99,6 +100,7 @@ fun QuizRoomScreen(
     ) {
         JoinCard(
             onJoinCode = onJoinCode,
+            onScan = onScan,
             onCreateStack = { scope.launch { onStackCreated(container.stacks.create()) } },
             onHostQuiz = onCreateRoom,
         )

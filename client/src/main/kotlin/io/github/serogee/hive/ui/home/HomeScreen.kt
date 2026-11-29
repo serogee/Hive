@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
@@ -58,6 +59,7 @@ import io.github.serogee.hive.ui.common.HexBadge
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
 import io.github.serogee.hive.ui.common.HiveDialog
+import io.github.serogee.hive.ui.common.HiveIconButton
 import io.github.serogee.hive.ui.common.HiveTextField
 import io.github.serogee.hive.ui.common.LazyPage
 import io.github.serogee.hive.ui.common.LocalAppContainer
@@ -88,6 +90,7 @@ fun HomeScreen(
     onHostQuiz: () -> Unit,
     onReview: () -> Unit,
     onStackCreated: (StackId) -> Unit,
+    onScan: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val scope = rememberCoroutineScope()
@@ -225,6 +228,7 @@ fun HomeScreen(
         item {
             JoinCard(
                 onJoinCode = onJoinCode,
+                onScan = onScan,
                 onCreateStack = { scope.launch { onStackCreated(container.stacks.create()) } },
                 onHostQuiz = onHostQuiz,
             )
@@ -367,12 +371,13 @@ fun JoinedRoomCard(membership: SavedMembership, badge: String, buttonText: Strin
 
 /**
  * Hero Card:
- * - Room Code Input + [Join]
+ * - Room Code Input + [Join] + [Scan]
  * - [Create Stack]  [Host Quiz]
  */
 @Composable
 fun JoinCard(
     onJoinCode: (code: String, hostAddress: String?) -> Unit,
+    onScan: () -> Unit,
     onCreateStack: () -> Unit,
     onHostQuiz: () -> Unit,
 ) {
@@ -409,9 +414,10 @@ fun JoinCard(
                 enabled = ready,
                 onSolid = true,
             )
+            HiveIconButton(Icons.Outlined.QrCodeScanner, "Scan a QR code", onScan, onSolid = true)
         }
 
-        // Bottom row: [Create Stack], until QR scanning exists, and [Host Quiz]
+        // Bottom row: [Create Stack] and [Host Quiz]
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth(),
