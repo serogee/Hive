@@ -4,7 +4,6 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
@@ -17,18 +16,21 @@ import io.github.serogee.hive.data.AppPreferences
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * App-wide controller for Hive's bundled sound effects and looping background music.
  *
- * Uses [SoundPool] with load-completion tracking for low-latency effects, [MediaPlayer] for
- * gapless OGG Vorbis loops, [ProcessLifecycleOwner] so screen rotation does not interrupt music,
- * and [AccessibilityManager] so TalkBack defaults background music off.
+ * Uses [SoundPool] with load-completion tracking for low-latency effects, [GaplessLoopPlayer]
+ * (`AudioTrack` streaming decoded OGG Vorbis PCM) for sample-exact gapless loops,
+ * [ProcessLifecycleOwner] so screen rotation does not interrupt music, and [AccessibilityManager]
+ * so TalkBack defaults background music off.
  */
 class HiveAudio(
     context: Context,
@@ -63,13 +65,16 @@ class HiveAudio(
 
     private val soundIds = ConcurrentHashMap<Sfx, Int>()
     private val loadedIds = ConcurrentHashMap.newKeySet<Int>()
+    private val decodedTracks = ConcurrentHashMap<MusicTrack, DecodedPcm>()
 
     private var started = false
     private var inForeground = true
     private var focusGranted = false
     private var ducked = false
+    private var playbackGeneration = 0L
     private var currentTrack: MusicTrack? = null
-    private var mediaPlayer: MediaPlayer? = null
+    private var loopPlayer: GaplessLoopPlayer? = null
+    private var decodeJob: Job? = null
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         mainHandler.post { handleFocusChange(change) }
@@ -174,16 +179,17 @@ class HiveAudio(
             stopPlayerAndAbandonFocus()
             return
         }
-        val activePlayer = mediaPlayer
+        val activePlayer = loopPlayer
         val sameTrack = activePlayer != null && currentTrack == desired
-        if (sameTrack && activePlayer?.isPlaying == true) return
+        if (sameTrack && activePlayer?.isPaused == false) return
+        if (decodeJob != null && currentTrack == desired) return
         // Do not take audio from another app (such as a music player or podcast) that is playing,
         // also after that app took the audio focus from Hive.
         if (!focusGranted && audioManager.isMusicActive) return
         if (!ensureAudioFocus()) return
         if (sameTrack && activePlayer != null) {
-            applyMusicVolume(activePlayer)
-            runCatching { activePlayer.start() }
+            activePlayer.setVolume(currentMusicVolume())
+            activePlayer.resume()
         } else {
             startTrack(desired)
         }
@@ -198,23 +204,47 @@ class HiveAudio(
 
     private fun startTrack(track: MusicTrack) {
         releasePlayer()
-        val player = runCatching {
-            val afd = appContext.resources.openRawResourceFd(track.rawRes())
-            MediaPlayer().apply {
-                setAudioAttributes(musicAttributes)
-                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                afd.close()
-                isLooping = true
-                prepare()
-                applyMusicVolume(this)
-                start()
+        currentTrack = track
+        val generation = ++playbackGeneration
+
+        val cached = decodedTracks[track]
+        if (cached != null) {
+            startDecodedTrack(track, cached)
+            return
+        }
+
+        decodeJob = scope.launch(Dispatchers.IO) {
+            val decoded = runCatching { decodeRawPcm(appContext, track.rawRes()) }.getOrNull()
+            if (decoded != null) decodedTracks[track] = decoded
+            withContext(Dispatchers.Main.immediate) {
+                if (generation != playbackGeneration) return@withContext
+                decodeJob = null
+                val stillWanted = inForeground && focusGranted && _musicState.value.effectiveTrack() == track
+                if (!stillWanted || decoded == null) {
+                    currentTrack = null
+                    abandonFocus()
+                    return@withContext
+                }
+                startDecodedTrack(track, decoded)
             }
+        }
+    }
+
+    private fun startDecodedTrack(track: MusicTrack, pcm: DecodedPcm) {
+        val player = runCatching {
+            GaplessLoopPlayer(
+                pcm = pcm,
+                attributes = musicAttributes,
+                initialVolume = currentMusicVolume(),
+                scope = scope,
+            )
         }.getOrNull()
         if (player == null) {
+            currentTrack = null
             abandonFocus()
             return
         }
-        mediaPlayer = player
+        loopPlayer = player
         currentTrack = track
     }
 
@@ -224,11 +254,11 @@ class HiveAudio(
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
             -> {
                 focusGranted = false
-                mediaPlayer?.let { if (it.isPlaying) runCatching { it.pause() } }
+                loopPlayer?.pause()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 ducked = true
-                mediaPlayer?.let(::applyMusicVolume)
+                loopPlayer?.setVolume(currentMusicVolume())
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 focusGranted = true
@@ -238,24 +268,21 @@ class HiveAudio(
         }
     }
 
-    private fun applyMusicVolume(player: MediaPlayer) {
-        val volume = if (ducked) MUSIC_VOLUME_DUCKED else MUSIC_VOLUME
-        runCatching { player.setVolume(volume, volume) }
-    }
+    private fun currentMusicVolume(): Float = if (ducked) MUSIC_VOLUME_DUCKED else MUSIC_VOLUME
 
     private fun stopPlayerAndAbandonFocus() {
+        playbackGeneration++
         releasePlayer()
         abandonFocus()
     }
 
     private fun releasePlayer() {
-        val existing = mediaPlayer ?: return
-        mediaPlayer = null
+        decodeJob?.cancel()
+        decodeJob = null
         currentTrack = null
-        runCatching {
-            if (existing.isPlaying) existing.stop()
-            existing.release()
-        }
+        val existing = loopPlayer ?: return
+        loopPlayer = null
+        existing.stop()
     }
 
     private fun abandonFocus() {
