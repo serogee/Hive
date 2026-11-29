@@ -16,6 +16,9 @@ local.properties
 # Demo server data
 server/data/
 
+# Evaluation reports, which stay on this computer
+evaluation-reports/
+
 # Server settings and signing keys
 server/.env
 .env

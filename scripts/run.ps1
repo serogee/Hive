@@ -10,6 +10,7 @@ $Commands = [ordered]@{
     'server run'    = @{ Script = 'server-run.ps1'; Options = ''; Help = 'Builds the server and runs it with the settings in server\.env.' }
     'server docker' = @{ Script = 'server-docker.ps1'; Options = '[--down | --reset]'; Help = 'Runs the server image with Postgres in Docker. --reset deletes the local database.' }
     'server deploy' = @{ Script = 'server-deploy.ps1'; Options = '[options]'; Help = 'Builds the server with Cloud Build and deploys it to Cloud Run.' }
+    'eval all'      = @{ Script = 'eval-all.ps1'; Options = '--url <phone> [options]'; Help = 'Runs the evaluation tests and benchmark, and writes a report in evaluation-reports.' }
 }
 
 function Show-Commands {
