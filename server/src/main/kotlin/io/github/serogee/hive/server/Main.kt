@@ -8,6 +8,7 @@ import io.github.serogee.hive.server.demo.DemoDatabase
 import io.github.serogee.hive.server.demo.DemoSeed
 import io.github.serogee.hive.server.demo.SqliteRoomStore
 import io.github.serogee.hive.server.demo.demoAuthRoutes
+import io.github.serogee.hive.server.postgres.CachingRoomStore
 import io.github.serogee.hive.server.postgres.PostgresAccounts
 import io.github.serogee.hive.server.postgres.PostgresDatabase
 import io.github.serogee.hive.server.postgres.PostgresRoomStore
@@ -53,15 +54,19 @@ private fun runProduction(config: ServerConfig) {
         return
     }
     val db = PostgresDatabase.open(config.database)
+    val rooms = CachingRoomStore(PostgresRoomStore(db))
     val saved = PostgresAccounts(db, accounts)
     val secret = config.supabaseSecretKey
     val deleter = if (config.supabaseUrl != null && secret != null) {
-        AccountDeleter(db.accountData(), SupabaseAdmin(config.supabaseUrl, secret), saved::markDeleted)
+        val accountData = AccountData { accountId ->
+            db.accountData().delete(accountId).also { rooms.invalidateAll() }
+        }
+        AccountDeleter(accountData, SupabaseAdmin(config.supabaseUrl, secret), saved::markDeleted)
     } else {
         println("SUPABASE_SECRET_KEY is missing, so accounts cannot be deleted.")
         null
     }
-    serve(config, Backend(PostgresRoomStore(db), saved, HealthMode.PRODUCTION, db.syncStore(), deleter, saved))
+    serve(config, Backend(rooms, saved, HealthMode.PRODUCTION, db.syncStore(), deleter, saved))
 }
 
 /** Checks Supabase tokens, or accepts nobody without a usable [supabaseUrl], so that the server always starts. */
