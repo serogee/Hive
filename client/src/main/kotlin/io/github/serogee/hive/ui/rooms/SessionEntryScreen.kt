@@ -21,6 +21,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.serogee.hive.core.api.Account
 import io.github.serogee.hive.core.api.ErrorCode
+import io.github.serogee.hive.core.engine.PlayerLimit
 import io.github.serogee.hive.core.api.Membership
 import io.github.serogee.hive.core.api.RoomSummary
 import io.github.serogee.hive.core.model.AdmissionPolicy
@@ -64,6 +65,8 @@ data class SessionEntryUiState(
     val joined: Membership? = null,
     /** Asks whether to leave the current room. Holds the question to show. */
     val confirmLeave: String? = null,
+    /** The server's message when the session has no place left. */
+    val full: String? = null,
 )
 
 class SessionEntryViewModel(
@@ -97,6 +100,14 @@ class SessionEntryViewModel(
 
     private var pendingJoin: Pair<String?, Boolean>? = null
 
+    /** The last join, which Try again repeats when the session was full. */
+    private var lastJoin: Pair<String?, Boolean>? = null
+
+    fun retryJoin() {
+        val (name, asGuest) = lastJoin ?: return
+        join(name, asGuest)
+    }
+
     /**
      * Joins the room. A Player is in one room at a time, so when this device or account is already in
      * another room, the Player first confirms leaving it.
@@ -104,7 +115,8 @@ class SessionEntryViewModel(
     fun join(displayName: String?, asGuest: Boolean, leaveOtherRoom: Boolean = false) {
         val room = _state.value.room ?: return
         viewModelScope.launch {
-            _state.update { it.copy(joining = true, error = null, confirmLeave = null) }
+            _state.update { it.copy(joining = true, error = null, confirmLeave = null, full = null) }
+            lastJoin = displayName to asGuest
             if (!leaveOtherRoom) {
                 rooms.otherJoinedRoom(room.id)?.let { other ->
                     pendingJoin = displayName to asGuest
@@ -119,6 +131,8 @@ class SessionEntryViewModel(
                 if (e.error.code == ErrorCode.ALREADY_IN_ROOM) {
                     pendingJoin = displayName to asGuest
                     _state.update { it.copy(joining = false, confirmLeave = e.error.message) }
+                } else if (e.error.code == ErrorCode.FORBIDDEN && PlayerLimit.isFullMessage(e.error.message)) {
+                    _state.update { it.copy(joining = false, full = e.error.message) }
                 } else {
                     _state.update { it.copy(joining = false, error = e.error.message) }
                 }
@@ -137,7 +151,7 @@ class SessionEntryViewModel(
 }
 
 @Composable
-fun SessionEntryScreen(code: String, hostAddress: String?, onJoined: (Membership) -> Unit, onSignIn: () -> Unit) {
+fun SessionEntryScreen(code: String, hostAddress: String?, onJoined: (Membership) -> Unit, onSignIn: () -> Unit, onHome: () -> Unit) {
     val container = LocalAppContainer.current
     val viewModel = viewModel(key = "$code@$hostAddress") {
         SessionEntryViewModel(code, hostAddress, container.rooms, container.auth)
@@ -177,6 +191,7 @@ fun SessionEntryScreen(code: String, hostAddress: String?, onJoined: (Membership
                 )
             }
             room == null -> NotFound(state.error, online.serverGate(), onRetry = { viewModel.load(it) })
+            state.full != null -> SessionFull(state.full!!, retrying = state.joining, onRetry = viewModel::retryJoin, onHome = onHome)
             else -> {
                 RoomSummaryCard(room)
                 if (room.status == RoomStatus.ENDED) {
@@ -232,6 +247,18 @@ fun SessionEntryScreen(code: String, hostAddress: String?, onJoined: (Membership
             }
         }
     }
+}
+
+/** The session has no place left. The Player can try again when someone leaves or the Host raises the limit. */
+@Composable
+private fun SessionFull(message: String, retrying: Boolean, onRetry: () -> Unit, onHome: () -> Unit) {
+    SleekCard {
+        Text("This session is full", style = MaterialTheme.typography.titleMedium)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    HiveButton("Try again", onClick = onRetry, enabled = !retrying, modifier = Modifier.fillMaxWidth())
+    HiveButton("Back to Home", onClick = onHome, modifier = Modifier.fillMaxWidth(), style = HiveButtonStyle.SECONDARY)
+    if (retrying) CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
 }
 
 /** Offers the Host's address, for networks where the room is not found by its code alone. */

@@ -420,7 +420,8 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
         )
     }
 
-    SectionHeader(title = "In this session (${room.participants.size})")
+    val activePlayers = room.participants.count { it.role == RoomRole.PLAYER && !it.left }
+    SectionHeader(title = "In this session: ${playerCountLabel(activePlayers, room.room.maxPlayers)}")
 
     room.participants.forEach { participant ->
         val you = if (participant.id == room.you.id) " (you)" else ""

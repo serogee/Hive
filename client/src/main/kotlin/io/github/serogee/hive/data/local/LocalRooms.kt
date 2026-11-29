@@ -54,6 +54,7 @@ data class LocalRoomEntity(
     @ColumnInfo(defaultValue = "0") val timeTiebreak: Boolean = false,
     @ColumnInfo(defaultValue = "0") val shuffleQuestions: Boolean = false,
     @ColumnInfo(defaultValue = "0") val shuffleChoices: Boolean = false,
+    val maxPlayers: Int? = null,
 )
 
 @Entity(
@@ -146,7 +147,7 @@ interface LocalRoomDao {
     @Query(
         "UPDATE local_rooms SET title = :title, admission = :admission, stackJson = :stackJson, deadlineAt = :deadlineAt, " +
             "revealPolicy = :revealPolicy, speedScoring = :speedScoring, timeTiebreak = :timeTiebreak, " +
-            "shuffleQuestions = :shuffleQuestions, shuffleChoices = :shuffleChoices, revision = :revision WHERE id = :id",
+            "shuffleQuestions = :shuffleQuestions, shuffleChoices = :shuffleChoices, maxPlayers = :maxPlayers, revision = :revision WHERE id = :id",
     )
     suspend fun setSettings(
         id: String,
@@ -159,6 +160,7 @@ interface LocalRoomDao {
         timeTiebreak: Boolean,
         shuffleQuestions: Boolean,
         shuffleChoices: Boolean,
+        maxPlayers: Int?,
         revision: Long,
     )
 
@@ -257,6 +259,7 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         timeTiebreak = room.timeTiebreak,
         shuffleQuestions = room.shuffleQuestions,
         shuffleChoices = room.shuffleChoices,
+        maxPlayers = room.maxPlayers,
         revision = room.revision,
     )
 
@@ -336,6 +339,7 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         timeTiebreak = timeTiebreak,
         shuffleQuestions = shuffleQuestions,
         shuffleChoices = shuffleChoices,
+        maxPlayers = maxPlayers,
     )
 
     private fun LocalRoomEntity.toRecord() = RoomRecord(
@@ -359,6 +363,7 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         timeTiebreak = timeTiebreak,
         shuffleQuestions = shuffleQuestions,
         shuffleChoices = shuffleChoices,
+        maxPlayers = maxPlayers,
     )
 
     private fun ParticipantRecord.toEntity(sequence: Long) = LocalParticipantEntity(

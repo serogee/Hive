@@ -101,6 +101,7 @@ class SqliteRoomStoreTest {
                 questionSeconds = 20,
                 shuffleQuestions = true,
                 shuffleChoices = true,
+                maxPlayers = 30,
             )
             service.command(room.id, host, null, settings)
             room.id
@@ -116,6 +117,7 @@ class SqliteRoomStoreTest {
             assertEquals(Long.MAX_VALUE, room.deadlineAt)
             assertEquals(true, room.shuffleQuestions)
             assertEquals(true, room.shuffleChoices)
+            assertEquals(30, room.maxPlayers)
             assertEquals(setOf<Int?>(20), room.stack.questions.map { it.durationSeconds }.toSet())
         }
     }
