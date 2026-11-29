@@ -41,6 +41,8 @@ data class RoomOptions(
     /** Epoch milliseconds when the quiz stops accepting answers, or null for no deadline. */
     val deadlineAt: Long?,
     val revealPolicy: RevealPolicy = RevealPolicy.AT_END,
+    val shuffleQuestions: Boolean = false,
+    val shuffleChoices: Boolean = false,
 ) {
     fun request(stack: StackSnapshot, hostDisplayName: String? = null) = CreateRoomRequest(
         stack = stack,
@@ -51,6 +53,8 @@ data class RoomOptions(
         revealPolicy = revealPolicy,
         speedScoring = speedScoring,
         timeTiebreak = timeTiebreak,
+        shuffleQuestions = shuffleQuestions,
+        shuffleChoices = shuffleChoices,
     )
 }
 
