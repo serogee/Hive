@@ -7,6 +7,7 @@ import io.github.serogee.hive.core.api.HiveJson
 import io.github.serogee.hive.core.api.HostCommand
 import io.github.serogee.hive.core.api.JoinRoomRequest
 import io.github.serogee.hive.core.api.Membership
+import io.github.serogee.hive.core.engine.PlayerLimit
 import io.github.serogee.hive.core.model.AccountId
 import io.github.serogee.hive.core.model.AdmissionPolicy
 import io.github.serogee.hive.core.model.RoomMode
@@ -15,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -58,6 +60,7 @@ class PlayerLimitTest {
 
         assertEquals(ErrorCode.FORBIDDEN, refused.code)
         assertEquals("This session is full (2 Players). Ask the Host to raise the limit.", refused.message)
+        assertTrue(PlayerLimit.isFullMessage(refused.message))
         assertEquals(2, service.lookup(host.room.code).maxPlayers)
     }
 

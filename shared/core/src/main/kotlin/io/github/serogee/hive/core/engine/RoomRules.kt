@@ -26,8 +26,13 @@ object PlayerLimit {
     const val MIN = 2
     const val MAX = 500
 
+    private const val FULL = "This session is full"
+
     /** The message when the session has [limit] Players. Hive 0.1.3 shows it as it is. */
-    fun fullMessage(limit: Int) = "This session is full ($limit Players). Ask the Host to raise the limit."
+    fun fullMessage(limit: Int) = "$FULL ($limit Players). Ask the Host to raise the limit."
+
+    /** Whether a refused join says that the session is full. The error code is FORBIDDEN, which other refusals also use. */
+    fun isFullMessage(message: String) = message.startsWith(FULL)
 }
 
 object RoomCodes {

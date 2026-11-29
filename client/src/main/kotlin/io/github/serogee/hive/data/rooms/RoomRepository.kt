@@ -43,6 +43,8 @@ data class RoomOptions(
     val revealPolicy: RevealPolicy = RevealPolicy.AT_END,
     val shuffleQuestions: Boolean = false,
     val shuffleChoices: Boolean = false,
+    /** The most Players at one time, or null for no limit. */
+    val maxPlayers: Int? = null,
 ) {
     fun request(stack: StackSnapshot, hostDisplayName: String? = null) = CreateRoomRequest(
         stack = stack,
@@ -55,6 +57,7 @@ data class RoomOptions(
         timeTiebreak = timeTiebreak,
         shuffleQuestions = shuffleQuestions,
         shuffleChoices = shuffleChoices,
+        maxPlayers = maxPlayers,
     )
 }
 

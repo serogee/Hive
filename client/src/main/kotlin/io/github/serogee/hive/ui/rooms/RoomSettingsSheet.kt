@@ -58,6 +58,9 @@ fun RoomSettingsSheet(room: RoomSummary, onSave: (HostCommand.UpdateSettings) ->
     var seconds by rememberSaveable { mutableStateOf("") }
     var changeDeadline by rememberSaveable { mutableStateOf(false) }
     var minutes by rememberSaveable { mutableStateOf("") }
+    var limited by rememberSaveable { mutableStateOf(room.maxPlayers != null) }
+    var limitTyped by rememberSaveable { mutableStateOf((room.maxPlayers ?: 30).toString()) }
+    val playerLimit = PlayerLimitInput.of(limited, limitTyped)
 
     val limit = seconds.toIntOrNull()
     val limitFits = timers != Timers.SAME || limit in QuestionDraft.MIN_DURATION_SECONDS..QuestionDraft.MAX_DURATION_SECONDS
@@ -82,6 +85,7 @@ fun RoomSettingsSheet(room: RoomSummary, onSave: (HostCommand.UpdateSettings) ->
                 val available = room.acceptsAccounts || option != AdmissionPolicy.SIGNED_IN_ONLY
                 Choice(option.label(), selected = admission == option, enabled = available) { admission = option }
             }
+            PlayerLimitControl(limited, { limited = it }, limitTyped, { limitTyped = it }, onPhone = !room.acceptsAccounts)
 
             Caption("Question timers")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,10 +142,12 @@ fun RoomSettingsSheet(room: RoomSummary, onSave: (HostCommand.UpdateSettings) ->
                             revealPolicy = if (revealAfterEach) RevealPolicy.AFTER_EACH_QUESTION else RevealPolicy.AT_END,
                             shuffleQuestions = shuffleQuestions,
                             shuffleChoices = shuffleChoices,
+                            maxPlayers = (playerLimit as? PlayerLimitInput.Limit)?.players,
+                            clearMaxPlayers = playerLimit == PlayerLimitInput.None && room.maxPlayers != null,
                         ),
                     )
                 },
-                enabled = title.isNotBlank() && limitFits,
+                enabled = title.isNotBlank() && limitFits && playerLimit != PlayerLimitInput.Invalid,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(16.dp))

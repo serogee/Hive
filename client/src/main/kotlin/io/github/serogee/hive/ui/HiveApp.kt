@@ -372,6 +372,7 @@ fun HiveApp() {
                         }
                     },
                     onSignIn = { navController.navigate(SignInRoute) },
+                    onHome = { navController.openTab(HomeRoute) },
                 )
             }
             composable<HostSetupRoute> { entry ->
