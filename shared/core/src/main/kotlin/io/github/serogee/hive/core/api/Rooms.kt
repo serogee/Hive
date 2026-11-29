@@ -25,6 +25,10 @@ data class CreateRoomRequest(
     val speedScoring: Boolean = false,
     /** Orders equal scores by answer time. Null uses the mode's default: on for Discussion, off for Asynchronous. */
     val timeTiebreak: Boolean? = null,
+    /** Asks the questions in a shuffled order: one order for the room in Discussion, one for each Player in Asynchronous. */
+    val shuffleQuestions: Boolean = false,
+    /** Shows the choices of multiple-choice questions in a different order to each Player. */
+    val shuffleChoices: Boolean = false,
 )
 
 /** What anyone with the room code may see before joining. It contains no answers. */
@@ -42,6 +46,8 @@ data class RoomSummary(
     val revealPolicy: RevealPolicy = RevealPolicy.AT_END,
     val speedScoring: Boolean = false,
     val timeTiebreak: Boolean = false,
+    val shuffleQuestions: Boolean = false,
+    val shuffleChoices: Boolean = false,
     /** False when the room server cannot verify accounts, such as a room hosted on a phone. */
     val acceptsAccounts: Boolean = true,
     /** Epoch milliseconds when the Host created the room. Null from servers that do not say. */

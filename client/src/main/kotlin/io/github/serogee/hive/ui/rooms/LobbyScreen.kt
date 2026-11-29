@@ -32,6 +32,7 @@ import io.github.serogee.hive.core.api.HostCommand
 import io.github.serogee.hive.core.api.PlayerCommand
 import io.github.serogee.hive.core.api.PlayerQuestion
 import io.github.serogee.hive.core.api.RoomState
+import io.github.serogee.hive.core.api.RoomSummary
 import io.github.serogee.hive.core.model.Answer
 import io.github.serogee.hive.core.model.RoomId
 import io.github.serogee.hive.core.model.RoomMode
@@ -359,7 +360,8 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
         HeroCard(
             badgeText = "ROOM CODE",
             title = room.room.code,
-            subtitle = "Players enter this code in the Sessions tab.\nAdmission: ${room.room.admission.label()}",
+            subtitle = "Players enter this code in the Sessions tab.\nAdmission: ${room.room.admission.label()}" +
+                (room.room.orderSummary()?.let { "\n$it" } ?: ""),
         ) {
             if (!room.room.acceptsAccounts) {
                 val addresses = LocalAppContainer.current.rooms.playerAddresses()
@@ -393,6 +395,9 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            room.room.orderSummary()?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 
@@ -448,6 +453,12 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
         }
     }
 }
+
+/** "Questions shuffled" and "Choices shuffled" for the rules of the lobby, or null when the room shuffles nothing. */
+internal fun RoomSummary.orderSummary(): String? =
+    listOfNotNull("Questions shuffled".takeIf { shuffleQuestions }, "Choices shuffled".takeIf { shuffleChoices })
+        .joinToString(" · ")
+        .ifEmpty { null }
 
 private fun Connection.label() = when (this) {
     Connection.CONNECTING -> "Connecting…"

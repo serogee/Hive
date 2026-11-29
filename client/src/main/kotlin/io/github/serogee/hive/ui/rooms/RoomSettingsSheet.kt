@@ -52,6 +52,8 @@ fun RoomSettingsSheet(room: RoomSummary, onSave: (HostCommand.UpdateSettings) ->
     var speedScoring by rememberSaveable { mutableStateOf(room.speedScoring) }
     var timeTiebreak by rememberSaveable { mutableStateOf(room.timeTiebreak) }
     var revealAfterEach by rememberSaveable { mutableStateOf(room.revealPolicy == RevealPolicy.AFTER_EACH_QUESTION) }
+    var shuffleQuestions by rememberSaveable { mutableStateOf(room.shuffleQuestions) }
+    var shuffleChoices by rememberSaveable { mutableStateOf(room.shuffleChoices) }
     var timers by rememberSaveable { mutableStateOf(Timers.KEEP) }
     var seconds by rememberSaveable { mutableStateOf("") }
     var changeDeadline by rememberSaveable { mutableStateOf(false) }
@@ -101,6 +103,10 @@ fun RoomSettingsSheet(room: RoomSummary, onSave: (HostCommand.UpdateSettings) ->
             ToggleRow("Order equal scores by answer time", timeTiebreak) { timeTiebreak = it }
             ToggleRow("Show answer and explanation after each question", revealAfterEach) { revealAfterEach = it }
 
+            Caption("Order")
+            ToggleRow("Shuffle question order", shuffleQuestions) { shuffleQuestions = it }
+            ToggleRow("Shuffle answer choices", shuffleChoices) { shuffleChoices = it }
+
             Caption("Deadline")
             ToggleRow("Change the deadline", changeDeadline) { changeDeadline = it }
             if (changeDeadline) {
@@ -130,6 +136,8 @@ fun RoomSettingsSheet(room: RoomSummary, onSave: (HostCommand.UpdateSettings) ->
                                 Timers.SAME -> limit
                             },
                             revealPolicy = if (revealAfterEach) RevealPolicy.AFTER_EACH_QUESTION else RevealPolicy.AT_END,
+                            shuffleQuestions = shuffleQuestions,
+                            shuffleChoices = shuffleChoices,
                         ),
                     )
                 },

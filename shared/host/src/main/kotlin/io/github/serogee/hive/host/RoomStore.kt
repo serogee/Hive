@@ -4,11 +4,13 @@ import io.github.serogee.hive.core.api.AnswerReceipt
 import io.github.serogee.hive.core.api.ParticipantView
 import io.github.serogee.hive.core.api.RoomSummary
 import io.github.serogee.hive.core.engine.Progress
+import io.github.serogee.hive.core.engine.SessionOrder
 import io.github.serogee.hive.core.engine.Timing
 import io.github.serogee.hive.core.model.AccountId
 import io.github.serogee.hive.core.model.AdmissionPolicy
 import io.github.serogee.hive.core.model.Answer
 import io.github.serogee.hive.core.model.ParticipantId
+import io.github.serogee.hive.core.model.Question
 import io.github.serogee.hive.core.model.QuestionId
 import io.github.serogee.hive.core.model.RevealPolicy
 import io.github.serogee.hive.core.model.RoomId
@@ -32,13 +34,15 @@ data class RoomRecord(
     val deadlineAt: Long?,
     val revision: Long,
     val revealPolicy: RevealPolicy = RevealPolicy.AT_END,
-    /** Index of the current question, or null before the first one. */
+    /** Position of the current question in [questionOrder], or null before the first one. */
     val questionIndex: Int? = null,
     val questionOpen: Boolean = false,
     /** When the room server opened the current question. */
     val questionOpenedAt: Long? = null,
     val speedScoring: Boolean = false,
     val timeTiebreak: Boolean = false,
+    val shuffleQuestions: Boolean = false,
+    val shuffleChoices: Boolean = false,
 ) {
     val progress: Progress get() = Progress(status, questionIndex, questionOpen, questionOpenedAt)
 
@@ -63,11 +67,30 @@ data class RoomRecord(
         revealPolicy = revealPolicy,
         speedScoring = speedScoring,
         timeTiebreak = timeTiebreak,
+        shuffleQuestions = shuffleQuestions,
+        shuffleChoices = shuffleChoices,
         createdAt = createdAt,
     )
 
+    /**
+     * Stack indexes in the order that [player] gets the questions. A Discussion room has one order for
+     * everyone, from the room ID. An Asynchronous room has one order for each Player, from the room ID
+     * and the Player's ID. The order comes from the IDs only, so it stays the same after a restart.
+     */
+    fun questionOrder(player: ParticipantId? = null): List<Int> = when {
+        !shuffleQuestions -> stack.questions.indices.toList()
+        mode == RoomMode.ASYNCHRONOUS && player != null -> SessionOrder.permutation(stack.questions.size, SessionOrder.seed(id.value, player.value))
+        else -> SessionOrder.permutation(stack.questions.size, SessionOrder.seed(id.value))
+    }
+
+    /** The question at [position] in the order of [player]. */
+    fun questionAt(position: Int, player: ParticipantId? = null): Question = stack.questions[questionOrder(player)[position]]
+
+    /** The current question of a Discussion room. */
+    fun currentQuestion(): Question? = questionIndex?.let { questionAt(it) }
+
     /** When answers to the current question stop, from its time limit and the quiz deadline. */
-    fun cutoff(): Long? = Timing.cutoff(questionOpenedAt, questionIndex?.let { stack.questions[it].durationSeconds }, deadlineAt)
+    fun cutoff(): Long? = Timing.cutoff(questionOpenedAt, currentQuestion()?.durationSeconds, deadlineAt)
 
     /** A room whose deadline passed is over, even before the Host ends it. */
     fun effectiveStatus(now: Long): RoomStatus =
@@ -112,8 +135,9 @@ data class SubmissionRecord(
 }
 
 /**
- * One Player's attempt in an Asynchronous room. [openedAt] is when the room server opened the
- * Player's current question, so the Player's timer survives reconnects and restarts.
+ * One Player's attempt in an Asynchronous room. [questionIndex] is the position in the Player's own
+ * [RoomRecord.questionOrder]. [openedAt] is when the room server opened the Player's current question,
+ * so the Player's timer survives reconnects and restarts.
  */
 data class AttemptRecord(
     val roomId: RoomId,
@@ -123,7 +147,11 @@ data class AttemptRecord(
     val finished: Boolean,
 ) {
     fun cutoff(room: RoomRecord): Long? =
-        Timing.cutoff(openedAt, room.stack.questions.getOrNull(questionIndex)?.durationSeconds, room.deadlineAt)
+        Timing.cutoff(openedAt, question(room)?.durationSeconds, room.deadlineAt)
+
+    /** The Player's current question, or null when [questionIndex] is past the stack. */
+    fun question(room: RoomRecord): Question? =
+        room.questionOrder(participantId).getOrNull(questionIndex)?.let { room.stack.questions[it] }
 }
 
 /**

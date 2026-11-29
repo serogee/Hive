@@ -56,6 +56,33 @@ class SqliteRoomStoreTest {
     }
 
     @Test
+    fun aShuffledAttemptKeepsItsOrderAfterRestart() = runTest {
+        val shuffled = CreateRoomRequest(SampleStacks.networkingFundamentals, RoomMode.ASYNCHRONOUS, shuffleQuestions = true, shuffleChoices = true)
+        val (roomId, token, before) = DemoDatabase.open(dbPath).use { db ->
+            db.write { connection ->
+                connection.createStatement().use {
+                    it.executeUpdate("INSERT INTO accounts VALUES ('account-host', 'host', 'x', 'Host')")
+                }
+            }
+            val service = RoomService(SqliteRoomStore(db), requireAccountToHost = true)
+            val room = service.createRoom(host, shuffled).room
+            service.command(room.id, host, null, HostCommand.Start)
+            val guest = service.join(room.id, null, JoinRoomRequest("Jamie", asGuest = true), null)
+            service.attempt(room.id, null, guest.participantToken, PlayerCommand.StartAttempt)
+            val second = service.attempt(room.id, null, guest.participantToken, PlayerCommand.NextQuestion)
+            Triple(room.id, guest.participantToken, second.live)
+        }
+
+        DemoDatabase.open(dbPath).use { db ->
+            val state = RoomService(SqliteRoomStore(db), requireAccountToHost = true).state(roomId, null, token)
+
+            assertEquals(true, state.room.shuffleQuestions)
+            assertEquals(before?.question, state.live?.question)
+            assertEquals(2, state.live?.question?.number)
+        }
+    }
+
+    @Test
     fun changedSettingsSurviveReopening() = runTest {
         val roomId = DemoDatabase.open(dbPath).use { db ->
             db.write { connection ->
@@ -72,6 +99,8 @@ class SqliteRoomStoreTest {
                 timeTiebreak = false,
                 deadlineAt = Long.MAX_VALUE,
                 questionSeconds = 20,
+                shuffleQuestions = true,
+                shuffleChoices = true,
             )
             service.command(room.id, host, null, settings)
             room.id
@@ -85,6 +114,8 @@ class SqliteRoomStoreTest {
             assertEquals(true, room.speedScoring)
             assertEquals(false, room.timeTiebreak)
             assertEquals(Long.MAX_VALUE, room.deadlineAt)
+            assertEquals(true, room.shuffleQuestions)
+            assertEquals(true, room.shuffleChoices)
             assertEquals(setOf<Int?>(20), room.stack.questions.map { it.durationSeconds }.toSet())
         }
     }

@@ -57,6 +57,8 @@ class InMemoryRoomStore : RoomStore {
                 revealPolicy = room.revealPolicy,
                 speedScoring = room.speedScoring,
                 timeTiebreak = room.timeTiebreak,
+                shuffleQuestions = room.shuffleQuestions,
+                shuffleChoices = room.shuffleChoices,
                 revision = room.revision,
             )
         }
