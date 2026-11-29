@@ -182,6 +182,8 @@ class PostgresStoreTest {
                 deadlineAt = 90_000,
                 questionSeconds = 20,
                 revealPolicy = RevealPolicy.AFTER_EACH_QUESTION,
+                shuffleQuestions = true,
+                shuffleChoices = true,
             ),
         )
         reopen()
@@ -193,6 +195,8 @@ class PostgresStoreTest {
         assertTrue(stored.speedScoring)
         assertEquals(false, stored.timeTiebreak)
         assertEquals(90_000L, stored.deadlineAt)
+        assertTrue(stored.shuffleQuestions)
+        assertTrue(stored.shuffleChoices)
         assertEquals(setOf<Int?>(20), stored.stack.questions.map { it.durationSeconds }.toSet())
         assertEquals(listOf(host.room.id), service().hostedRooms(alex).map { it.id })
         assertNull(PostgresRoomStore(db).findRoomByCode("NOPE22"))

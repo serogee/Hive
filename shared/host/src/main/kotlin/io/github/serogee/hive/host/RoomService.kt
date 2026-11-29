@@ -8,6 +8,7 @@ import io.github.serogee.hive.core.api.AnswerReceipt
 import io.github.serogee.hive.core.api.AnswerResult
 import io.github.serogee.hive.core.api.HostCommand
 import io.github.serogee.hive.core.api.LiveQuestion
+import io.github.serogee.hive.core.api.PlayerQuestion
 import io.github.serogee.hive.core.api.QuestionResult
 import io.github.serogee.hive.core.api.RoomResults
 import io.github.serogee.hive.core.api.SubmitAnswerRequest
@@ -31,6 +32,7 @@ import io.github.serogee.hive.core.engine.Leaderboard
 import io.github.serogee.hive.core.engine.Progress
 import io.github.serogee.hive.core.engine.RankedPlayer
 import io.github.serogee.hive.core.engine.RoomProgression
+import io.github.serogee.hive.core.engine.SessionOrder
 import io.github.serogee.hive.core.engine.SpeedBonus
 import io.github.serogee.hive.core.engine.Timing
 import io.github.serogee.hive.core.engine.Transition
@@ -227,6 +229,8 @@ class RoomService(
                 revealPolicy = request.revealPolicy,
                 speedScoring = request.speedScoring,
                 timeTiebreak = request.timeTiebreak ?: (request.mode == RoomMode.DISCUSSION),
+                shuffleQuestions = request.shuffleQuestions,
+                shuffleChoices = request.shuffleChoices,
             )
             val host = ParticipantRecord(
                 id = ParticipantId(UUID.randomUUID().toString()),
@@ -484,6 +488,8 @@ class RoomService(
             revealPolicy = command.revealPolicy ?: room.revealPolicy,
             speedScoring = command.speedScoring,
             timeTiebreak = command.timeTiebreak,
+            shuffleQuestions = command.shuffleQuestions ?: room.shuffleQuestions,
+            shuffleChoices = command.shuffleChoices ?: room.shuffleChoices,
             revision = room.revision + 1,
         )
         store.updateSettings(updated)
@@ -621,10 +627,11 @@ class RoomService(
         } else {
             room.acceptsAnswers(now)
         }
-        if (!open || index == null || room.stack.questions[index].id != request.questionId) {
+        // The position is in the order that the Player gets the questions, which can be shuffled.
+        val question = if (room.mode == RoomMode.ASYNCHRONOUS) attempt?.question(room) else room.currentQuestion()
+        if (!open || index == null || question == null || question.id != request.questionId) {
             throw HiveException(ErrorCode.QUESTION_NOT_OPEN, "This question is no longer accepting answers.")
         }
-        val question = room.stack.questions[index]
         store.findSubmission(roomId, player.id, question.id)?.let {
             throw HiveException(ErrorCode.ANSWER_ALREADY_RECORDED, "Your answer to this question is already recorded.")
         }
@@ -712,12 +719,12 @@ class RoomService(
         val now = clock.nowMillis()
         val status = room.effectiveStatus(now)
         val live = if (status == RoomStatus.LIVE && index != null) {
-            val question = room.stack.questions[index]
+            val question = room.questionAt(index)
             val answers = store.submissions(room.id).filter { it.questionId == question.id }
             val open = room.acceptsAnswers(now)
             val reveal = you.role == RoomRole.HOST || (room.revealPolicy == RevealPolicy.AFTER_EACH_QUESTION && !open)
             LiveQuestion(
-                question = question.toPlayerQuestion(index + 1),
+                question = room.playerQuestion(question, index + 1, you),
                 isOpen = open,
                 questionCount = room.stack.questions.size,
                 answeredCount = answers.size,
@@ -749,13 +756,13 @@ class RoomService(
 
         val own = attempts[you.id]
         val live = if (status == RoomStatus.LIVE && own != null && !own.finished) {
-            val question = room.stack.questions[own.questionIndex]
+            val question = room.questionAt(own.questionIndex, you.id)
             val cutoff = own.cutoff(room)
             val open = Timing.isBefore(now, cutoff)
             val yourAnswer = submissions.firstOrNull { it.participantId == you.id && it.questionId == question.id }?.receipt()
             val reveal = room.revealPolicy == RevealPolicy.AFTER_EACH_QUESTION && (!open || yourAnswer != null)
             LiveQuestion(
-                question = question.toPlayerQuestion(own.questionIndex + 1),
+                question = room.playerQuestion(question, own.questionIndex + 1, you),
                 isOpen = open,
                 questionCount = room.stack.questions.size,
                 answeredCount = submissions.count { it.questionId == question.id },
@@ -802,6 +809,17 @@ class RoomService(
             progress = progress,
         )
     }
+    /**
+     * [question] as [you] see it at [number]. When the room shuffles choices, each Player gets the choices
+     * of a multiple-choice question in their own order. True or false questions have no choices to shuffle.
+     * Answers name a choice by its ID, so the order never changes the score.
+     */
+    private fun RoomRecord.playerQuestion(question: Question, number: Int, you: ParticipantRecord): PlayerQuestion {
+        val shown = question.toPlayerQuestion(number)
+        if (!shuffleChoices || you.role != RoomRole.PLAYER || shown !is PlayerQuestion.MultipleChoice) return shown
+        return shown.copy(choices = SessionOrder.shuffle(shown.choices, SessionOrder.seed(id.value, you.id.value, question.id.value)))
+    }
+
     private fun validate(question: Question, answer: Answer) {
         if (answer is Answer.Text && answer.text.length > MAX_ANSWER_LENGTH) {
             throw HiveException(ErrorCode.INVALID_REQUEST, "Answers can be at most $MAX_ANSWER_LENGTH characters.")
