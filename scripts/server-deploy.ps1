@@ -1,13 +1,14 @@
 # Builds the server image with Cloud Build and deploys it to Cloud Run.
 # Usage: .\run server deploy [--project <id>] [--region <region>] [--service <name>] [--repository <name>] [--min-instances <n>]
-# Defaults: the gcloud project, region asia-southeast1, service hive-server, repository hive, 0 minimum instances.
+# Defaults: the gcloud project, region asia-southeast1, service hive-server, repository hive, 1 minimum instance.
+# It is for a first-time setup. Each run replaces the settings of the service with the settings below.
 # The secrets SUPABASE_URL, DATABASE_URL, and SUPABASE_SECRET_KEY must be in Secret Manager. This script never reads their values.
 . (Join-Path $PSScriptRoot 'common.ps1')
 
 $Secrets = 'SUPABASE_URL', 'DATABASE_URL', 'SUPABASE_SECRET_KEY'
 $Usage = '.\run server deploy [--project <id>] [--region <region>] [--service <name>] [--repository <name>] [--min-instances <n>]'
 
-$settings = @{ project = ''; region = 'asia-southeast1'; service = 'hive-server'; repository = 'hive'; 'min-instances' = '0' }
+$settings = @{ project = ''; region = 'asia-southeast1'; service = 'hive-server'; repository = 'hive'; 'min-instances' = '1' }
 $parseError = $null
 for ($i = 0; $i -lt $args.Count; $i += 2) {
     $name = ([string]$args[$i]) -replace '^--', ''
@@ -66,6 +67,7 @@ Invoke-Script {
         'run', 'deploy', $service, "--project=$project", "--region=$region", "--image=$image",
         '--allow-unauthenticated', '--port=8080',
         # Session events and room locks live in one process, so a second instance would split the sessions.
+        # One instance stays running, so that sessions never wait for the server to start.
         '--max-instances=1', "--min-instances=$($settings['min-instances'])",
         # WebSockets end when the request timeout ends. 3600 seconds is the longest that Cloud Run allows.
         '--timeout=3600',

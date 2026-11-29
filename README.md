@@ -79,7 +79,7 @@ Add `?sslmode=disable` only for a database on a private network, such as the one
 
 Set `SUPABASE_SECRET_KEY` so that people can delete their accounts with Unsync and delete account. Copy it from Supabase, in Project Settings > API Keys > Secret keys, and keep it only in Secret Manager, never in the app or the repository. The server sends it to the Supabase Admin API in the `apikey` header and never prints it. Without it, the server refuses to delete accounts.
 
-The production server runs on Google Cloud Run. `cloudbuild.yaml` builds the image from `server/Dockerfile` with Cloud Build and pushes it to Artifact Registry. `.\run server deploy` runs that build, then deploys the image. Before the first deploy:
+The production server runs on Google Cloud Run. `cloudbuild.yaml` builds the image from `server/Dockerfile` with Cloud Build and pushes it to Artifact Registry. `.\run server deploy` runs that build, then deploys the image. The script and `cloudbuild.yaml` are for a first-time setup. Each run of the script replaces the settings of the service with the settings below. A Cloud Build trigger that already builds `server/Dockerfile` directly does not read `cloudbuild.yaml`, so this file does not change that trigger. Before the first deploy:
 
 1. Install the Google Cloud CLI, run `gcloud auth login`, and set the project with `gcloud config set project <id>`.
 2. Turn on the Cloud Run, Cloud Build, Artifact Registry, and Secret Manager APIs for the project.
@@ -91,7 +91,7 @@ The script uses the region `asia-southeast1` and the service `hive-server` unles
 - `--max-instances=1`: Session events and room locks live in one server process. A second instance would split a session between two processes.
 - `--timeout=3600`: Cloud Run ends a WebSocket when the request timeout ends. One hour is the longest timeout. The app connects again when the WebSocket closes.
 - `--no-cpu-throttling`: Question timers and session deadlines run between requests. Without it, Cloud Run stops the CPU when no request is open, and timers stop.
-- `--min-instances`: The default is 0, so the server stops when nobody uses it and the first request after that waits for the server to start. Use `--min-instances 1` to keep it running, which costs more.
+- `--min-instances=1`: One instance always runs, so that Players never wait for the server to start. Use `--min-instances 0` to stop the server when nobody uses it, which costs less. The first request after that waits for the server to start.
 - `HIVE_MODE=production`, and the three values from Secret Manager with `--set-secrets`. The script never reads or prints them.
 - A startup probe on `/v1/health`, so that Cloud Run sends requests only after the server is ready.
 
