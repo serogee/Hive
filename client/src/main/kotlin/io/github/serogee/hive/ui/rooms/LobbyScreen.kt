@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -363,8 +364,18 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
             subtitle = "Players enter this code in the Sessions tab.\nAdmission: ${room.room.admission.label()}" +
                 (room.room.orderSummary()?.let { "\n$it" } ?: ""),
         ) {
+            val addresses = if (room.room.acceptsAccounts) emptyList() else LocalAppContainer.current.rooms.playerAddresses()
+            val link = lobbyJoinLink(room.room, addresses)
+            var showQr by rememberSaveable { mutableStateOf(false) }
+            if (link != null) {
+                Spacer(Modifier.height(4.dp))
+                QrTile(link, onOpen = { showQr = true })
+                if (showQr) {
+                    val players = room.participants.count { it.role == RoomRole.PLAYER && !it.left }
+                    QrFullScreen(link, playerCountLabel(players, room.room.maxPlayers), onClose = { showQr = false })
+                }
+            }
             if (!room.room.acceptsAccounts) {
-                val addresses = LocalAppContainer.current.rooms.playerAddresses()
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Players on this phone's Wi-Fi or hotspot need only the code. If their phone does not find the session, they also enter this address:",

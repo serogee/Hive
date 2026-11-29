@@ -1,0 +1,10 @@
+ML Kit barcode scanning (com.google.mlkit:barcode-scanning), the bundled model that reads QR codes on the phone without internet.
+Copyright Google LLC
+
+ML Kit is not open source. Google provides it under the ML Kit Terms of Service:
+https://developers.google.com/ml-kit/terms
+
+and the Google APIs Terms of Service:
+https://developers.google.com/terms
+
+The bundled model reads the codes on the phone, also without internet.
