@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="230" height="80" viewBox="0 0 230 80" role="img" aria-labelledby="title">
+  <title id="title">Hive</title>
+  <style>
+    text { fill: #202327; }
+    @media (prefers-color-scheme: dark) { text { fill: #F0F2EB; } }
+  </style>
+  <defs>
+    <clipPath id="bee-body">
+      <path d="M57,32L78.65,44.5L78.65,69.5L57,82L35.35,69.5L35.35,44.5Z"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(0 8) scale(.5925926)">
+    <path fill="#202327" d="M30,0H78A30,30 0,0 1,108 30V78A30,30 0,0 1,78 108H30A30,30 0,0 1,0 78V30A30,30 0,0 1,30 0Z"/>
+    <g transform="translate(26.10 20.02) scale(.62)">
+      <path d="M10,86L10.88,86.47M17.59,86.03L18.44,85.51M23.78,81L24.51,80.31M29.93,75.9L30.79,75.39M37.52,73.93L38,74" fill="none" stroke="#E4E6E0" stroke-width="3.5" stroke-linecap="round"/>
+      <g transform="rotate(-20 44 30)">
+        <path d="M44,17.75L54.61,23.88L54.61,36.12L44,42.25L33.39,36.12L33.39,23.88Z" fill="#3A3E44" stroke="#E4E6E0" stroke-width="3.5" stroke-linejoin="round"/>
+      </g>
+      <g transform="rotate(-20 73 34)">
+        <path d="M73,21.75L83.61,27.88L83.61,40.12L73,46.25L62.39,40.12L62.39,27.88Z" fill="#3A3E44" stroke="#E4E6E0" stroke-width="3.5" stroke-linejoin="round"/>
+      </g>
+      <g transform="rotate(-20 57 57)">
+        <path d="M57,32L78.65,44.5L78.65,69.5L57,82L35.35,69.5L35.35,44.5Z" fill="#F2A900"/>
+        <g clip-path="url(#bee-body)">
+          <path d="M32,52H82V60H32Z" fill="#202327"/>
+          <path d="M32,67H82V75H32Z" fill="#202327"/>
+        </g>
+        <path d="M57,33.5L77.35,45.25L77.35,68.75L57,80.5L36.65,68.75L36.65,45.25Z" fill="none" stroke="#F2A900" stroke-width="3"/>
+      </g>
+    </g>
+  </g>
+  <text x="88" y="40" dominant-baseline="central" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="48" font-weight="650">Hive</text>
+</svg>
