@@ -104,6 +104,25 @@ class PostgresStoreTest {
     }
 
     @Test
+    fun invalidatingTheCacheAfterAccountDeletionReflectsEndedRoomsAndRevokedTokens() = runBlocking {
+        val cached = CachingRoomStore(PostgresRoomStore(db))
+        val cachedService = RoomService(cached, clock = { 5_000L }, requireAccountToHost = true, timers = timers)
+        signIn(alex)
+        signIn(sam)
+        val hosted = cachedService.createRoom(alex, CreateRoomRequest(SampleStacks.networkingFundamentals, RoomMode.DISCUSSION))
+        val other = cachedService.createRoom(sam, CreateRoomRequest(SampleStacks.networkingFundamentals, RoomMode.DISCUSSION))
+        val membership = cachedService.join(other.room.id, alex, JoinRoomRequest("Alex", asGuest = false), null)
+
+        db.accountData().delete(alex.id)
+        cached.invalidateAll()
+
+        assertEquals(RoomStatus.ENDED, cached.findRoom(hosted.room.id)?.status)
+        assertNull(cached.findRoom(hosted.room.id)?.hostAccountId)
+        assertNull(cached.findParticipantByAccount(other.room.id, alex.id))
+        assertFailsWith<HiveException> { cachedService.authorize(other.room.id, null, membership.participantToken) }
+    }
+
+    @Test
     fun aChosenNameWinsOverTheSignInNameUntilTheAccountIsDeleted() = runBlocking {
         var fromSignIn = alex
         val accounts = PostgresAccounts(db) { fromSignIn }
