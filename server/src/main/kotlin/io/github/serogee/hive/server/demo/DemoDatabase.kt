@@ -98,7 +98,7 @@ class DemoDatabase private constructor(private val connection: Connection) : Aut
             }
         }
 
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 8
 
         private val SCHEMA = listOf(
             """
@@ -135,7 +135,10 @@ class DemoDatabase private constructor(private val connection: Connection) : Aut
                 question_open INTEGER NOT NULL,
                 question_opened_at INTEGER,
                 speed_scoring INTEGER NOT NULL,
-                time_tiebreak INTEGER NOT NULL
+                time_tiebreak INTEGER NOT NULL,
+                shuffle_questions INTEGER NOT NULL DEFAULT 0,
+                shuffle_choices INTEGER NOT NULL DEFAULT 0,
+                max_players INTEGER
             )
             """,
             """

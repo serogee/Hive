@@ -69,6 +69,9 @@ import io.github.serogee.hive.ui.home.HomeScreen
 import io.github.serogee.hive.ui.rooms.HostSetupScreen
 import io.github.serogee.hive.ui.rooms.LobbyScreen
 import io.github.serogee.hive.ui.rooms.QuizRoomScreen
+import io.github.serogee.hive.ui.rooms.ScanScreen
+import io.github.serogee.hive.core.api.JoinLink
+import io.github.serogee.hive.data.rooms.HostAddress
 import io.github.serogee.hive.ui.review.ReviewScreen
 import io.github.serogee.hive.ui.rooms.SessionEntryScreen
 import io.github.serogee.hive.ui.stacks.EditorExit
@@ -114,6 +117,13 @@ object SettingsRoute
 /** [hostAddress] is the Host phone's address for a room hosted on a phone. */
 @Serializable
 data class SessionEntryRoute(val code: String, val hostAddress: String? = null)
+
+/** Scans the QR code in a Host's lobby. */
+@Serializable
+object ScanRoute
+
+/** The join screen for a scanned or opened [link]. A phone-hosted session's address becomes an http address. */
+fun JoinLink.toRoute() = SessionEntryRoute(code, host?.let(HostAddress::normalize))
 
 @Serializable
 data class HostSetupRoute(val stackId: String)
@@ -164,8 +174,12 @@ private val tabs = listOf(
     Tab("Account", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle, AccountsRoute),
 )
 
+/**
+ * [pendingJoin] is a `hive://join` link that opened the app, for example from the phone's camera app.
+ * [onJoinHandled] tells the activity that the app opened it.
+ */
 @Composable
-fun HiveApp() {
+fun HiveApp(pendingJoin: JoinLink? = null, onJoinHandled: () -> Unit = {}) {
     val container = LocalAppContainer.current
 
     // Read onboarding preference; null means not yet loaded from DataStore.
@@ -194,6 +208,14 @@ fun HiveApp() {
 
     // Lock the start destination to the value from the first emission.
     val startDestination: Any = remember { if (completed) HomeRoute else WelcomeRoute }
+
+    LaunchedEffect(pendingJoin) {
+        val link = pendingJoin ?: return@LaunchedEffect
+        // Wait until the NavHost has its graph, because the link can arrive before the first frame.
+        withFrameNanos { }
+        navController.navigate(link.toRoute())
+        onJoinHandled()
+    }
 
     Scaffold(
         bottomBar = {
@@ -234,6 +256,7 @@ fun HiveApp() {
                     onHostQuiz = { navController.navigate(HostPickerRoute) },
                     onReview = { navController.navigate(ReviewPickerRoute) },
                     onStackCreated = { navController.navigate(StackEditorRoute(it.value, isNew = true)) },
+                    onScan = { navController.navigate(ScanRoute) },
                 )
             }
             composable<MyStacksRoute> {
@@ -340,6 +363,13 @@ fun HiveApp() {
                     onCreateRoom = { navController.navigate(HostPickerRoute) },
                     onStackCreated = { navController.navigate(StackEditorRoute(it.value, isNew = true)) },
                     onSignIn = { navController.navigate(SignInRoute) },
+                    onScan = { navController.navigate(ScanRoute) },
+                )
+            }
+            composable<ScanRoute> {
+                ScanScreen(
+                    onScanned = { link -> navController.navigate(link.toRoute()) { popUpTo<ScanRoute> { inclusive = true } } },
+                    onTypeCode = { navController.popBackStack() },
                 )
             }
             composable<AccountsRoute> {
@@ -372,6 +402,7 @@ fun HiveApp() {
                         }
                     },
                     onSignIn = { navController.navigate(SignInRoute) },
+                    onHome = { navController.openTab(HomeRoute) },
                 )
             }
             composable<HostSetupRoute> { entry ->

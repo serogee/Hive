@@ -16,7 +16,7 @@ import kotlinx.serialization.Serializable
 sealed interface PlayerQuestion {
     val id: QuestionId
 
-    /** Position in the room's stack, starting at 1. */
+    /** Position in the order that the Player gets the questions, starting at 1. */
     val number: Int
     val prompt: String
     val points: Int
@@ -114,6 +114,14 @@ sealed interface HostCommand {
         val questionSeconds: Int? = null,
         /** When Players see correct answers and explanations. Null keeps the current setting. */
         val revealPolicy: RevealPolicy? = null,
+        /** Null keeps the current setting, so that a Host app without this setting cannot turn it off. */
+        val shuffleQuestions: Boolean? = null,
+        /** Null keeps the current setting. */
+        val shuffleChoices: Boolean? = null,
+        /** A new Player limit, from 2 to 500. Null keeps the current limit. */
+        val maxPlayers: Int? = null,
+        /** Removes the Player limit. A Host app without this setting never sends it, so the limit stays. */
+        val clearMaxPlayers: Boolean = false,
     ) : HostCommand
 
     /** Ends the room for everyone. Accepted answers are kept. */

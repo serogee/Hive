@@ -8,6 +8,7 @@ import io.github.serogee.hive.core.api.AnswerReceipt
 import io.github.serogee.hive.core.api.AnswerResult
 import io.github.serogee.hive.core.api.HostCommand
 import io.github.serogee.hive.core.api.LiveQuestion
+import io.github.serogee.hive.core.api.PlayerQuestion
 import io.github.serogee.hive.core.api.QuestionResult
 import io.github.serogee.hive.core.api.RoomResults
 import io.github.serogee.hive.core.api.SubmitAnswerRequest
@@ -28,9 +29,11 @@ import io.github.serogee.hive.core.engine.DisplayNames
 import io.github.serogee.hive.core.engine.GradedAnswer
 import io.github.serogee.hive.core.engine.Grading
 import io.github.serogee.hive.core.engine.Leaderboard
+import io.github.serogee.hive.core.engine.PlayerLimit
 import io.github.serogee.hive.core.engine.Progress
 import io.github.serogee.hive.core.engine.RankedPlayer
 import io.github.serogee.hive.core.engine.RoomProgression
+import io.github.serogee.hive.core.engine.SessionOrder
 import io.github.serogee.hive.core.engine.SpeedBonus
 import io.github.serogee.hive.core.engine.Timing
 import io.github.serogee.hive.core.engine.Transition
@@ -205,6 +208,7 @@ class RoomService(
         if ((request.deadlineAt ?: Long.MAX_VALUE) <= now) {
             throw HiveException(ErrorCode.INVALID_REQUEST, "The quiz deadline has already passed.")
         }
+        request.maxPlayers?.let(::checkPlayerLimit)
         val token = Tokens.newToken()
 
         return createLock.withLock {
@@ -227,6 +231,9 @@ class RoomService(
                 revealPolicy = request.revealPolicy,
                 speedScoring = request.speedScoring,
                 timeTiebreak = request.timeTiebreak ?: (request.mode == RoomMode.DISCUSSION),
+                shuffleQuestions = request.shuffleQuestions,
+                shuffleChoices = request.shuffleChoices,
+                maxPlayers = request.maxPlayers,
             )
             val host = ParticipantRecord(
                 id = ParticipantId(UUID.randomUUID().toString()),
@@ -329,8 +336,14 @@ class RoomService(
             }
 
             val token = Tokens.newToken()
+            // An account that was in the room before comes back below, even when the room is full.
+            val returning = accountId?.let { store.findParticipantByAccount(roomId, it) }
+            val limit = room.maxPlayers
+            if (returning == null && limit != null && activePlayers(roomId) >= limit) {
+                throw HiveException(ErrorCode.FORBIDDEN, PlayerLimit.fullMessage(limit))
+            }
             if (accountId != null) {
-                val existing = store.findParticipantByAccount(roomId, accountId)
+                val existing = returning
                 if (existing == null || existing.role == RoomRole.PLAYER) {
                     leaveOtherRooms(accountId, roomId, request.leaveOtherRoom, now, heldLocks)
                 }
@@ -471,6 +484,19 @@ class RoomService(
                 "A time limit is between ${QuestionDraft.MIN_DURATION_SECONDS} and ${QuestionDraft.MAX_DURATION_SECONDS} seconds.",
             )
         }
+        val newLimit = command.maxPlayers
+        val maxPlayers = when {
+            command.clearMaxPlayers -> null
+            newLimit != null -> {
+                checkPlayerLimit(newLimit)
+                val players = activePlayers(room.id)
+                if (newLimit < players) {
+                    throw HiveException(ErrorCode.INVALID_REQUEST, "$players Players are already in the session. Set a limit of at least $players.")
+                }
+                newLimit
+            }
+            else -> room.maxPlayers
+        }
         val stack = if (seconds == null) {
             room.stack
         } else {
@@ -484,6 +510,9 @@ class RoomService(
             revealPolicy = command.revealPolicy ?: room.revealPolicy,
             speedScoring = command.speedScoring,
             timeTiebreak = command.timeTiebreak,
+            shuffleQuestions = command.shuffleQuestions ?: room.shuffleQuestions,
+            shuffleChoices = command.shuffleChoices ?: room.shuffleChoices,
+            maxPlayers = maxPlayers,
             revision = room.revision + 1,
         )
         store.updateSettings(updated)
@@ -621,10 +650,11 @@ class RoomService(
         } else {
             room.acceptsAnswers(now)
         }
-        if (!open || index == null || room.stack.questions[index].id != request.questionId) {
+        // The position is in the order that the Player gets the questions, which can be shuffled.
+        val question = if (room.mode == RoomMode.ASYNCHRONOUS) attempt?.question(room) else room.currentQuestion()
+        if (!open || index == null || question == null || question.id != request.questionId) {
             throw HiveException(ErrorCode.QUESTION_NOT_OPEN, "This question is no longer accepting answers.")
         }
-        val question = room.stack.questions[index]
         store.findSubmission(roomId, player.id, question.id)?.let {
             throw HiveException(ErrorCode.ANSWER_ALREADY_RECORDED, "Your answer to this question is already recorded.")
         }
@@ -712,12 +742,12 @@ class RoomService(
         val now = clock.nowMillis()
         val status = room.effectiveStatus(now)
         val live = if (status == RoomStatus.LIVE && index != null) {
-            val question = room.stack.questions[index]
+            val question = room.questionAt(index)
             val answers = store.submissions(room.id).filter { it.questionId == question.id }
             val open = room.acceptsAnswers(now)
             val reveal = you.role == RoomRole.HOST || (room.revealPolicy == RevealPolicy.AFTER_EACH_QUESTION && !open)
             LiveQuestion(
-                question = question.toPlayerQuestion(index + 1),
+                question = room.playerQuestion(question, index + 1, you),
                 isOpen = open,
                 questionCount = room.stack.questions.size,
                 answeredCount = answers.size,
@@ -749,13 +779,13 @@ class RoomService(
 
         val own = attempts[you.id]
         val live = if (status == RoomStatus.LIVE && own != null && !own.finished) {
-            val question = room.stack.questions[own.questionIndex]
+            val question = room.questionAt(own.questionIndex, you.id)
             val cutoff = own.cutoff(room)
             val open = Timing.isBefore(now, cutoff)
             val yourAnswer = submissions.firstOrNull { it.participantId == you.id && it.questionId == question.id }?.receipt()
             val reveal = room.revealPolicy == RevealPolicy.AFTER_EACH_QUESTION && (!open || yourAnswer != null)
             LiveQuestion(
-                question = question.toPlayerQuestion(own.questionIndex + 1),
+                question = room.playerQuestion(question, own.questionIndex + 1, you),
                 isOpen = open,
                 questionCount = room.stack.questions.size,
                 answeredCount = submissions.count { it.questionId == question.id },
@@ -802,6 +832,27 @@ class RoomService(
             progress = progress,
         )
     }
+    /**
+     * [question] as [you] see it at [number]. When the room shuffles choices, each Player gets the choices
+     * of a multiple-choice question in their own order. True or false questions have no choices to shuffle.
+     * Answers name a choice by its ID, so the order never changes the score.
+     */
+    private fun RoomRecord.playerQuestion(question: Question, number: Int, you: ParticipantRecord): PlayerQuestion {
+        val shown = question.toPlayerQuestion(number)
+        if (!shuffleChoices || you.role != RoomRole.PLAYER || shown !is PlayerQuestion.MultipleChoice) return shown
+        return shown.copy(choices = SessionOrder.shuffle(shown.choices, SessionOrder.seed(id.value, you.id.value, question.id.value)))
+    }
+
+    /** Players who are in the room now. The Host never counts. */
+    private suspend fun activePlayers(roomId: RoomId): Int =
+        store.participants(roomId).count { it.role == RoomRole.PLAYER && it.leftAt == null }
+
+    private fun checkPlayerLimit(limit: Int) {
+        if (limit !in PlayerLimit.MIN..PlayerLimit.MAX) {
+            throw HiveException(ErrorCode.INVALID_REQUEST, "A Player limit is between ${PlayerLimit.MIN} and ${PlayerLimit.MAX}.")
+        }
+    }
+
     private fun validate(question: Question, answer: Answer) {
         if (answer is Answer.Text && answer.text.length > MAX_ANSWER_LENGTH) {
             throw HiveException(ErrorCode.INVALID_REQUEST, "Answers can be at most $MAX_ANSWER_LENGTH characters.")

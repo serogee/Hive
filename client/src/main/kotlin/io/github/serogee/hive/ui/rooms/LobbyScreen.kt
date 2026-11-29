@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ import io.github.serogee.hive.core.api.HostCommand
 import io.github.serogee.hive.core.api.PlayerCommand
 import io.github.serogee.hive.core.api.PlayerQuestion
 import io.github.serogee.hive.core.api.RoomState
+import io.github.serogee.hive.core.api.RoomSummary
 import io.github.serogee.hive.core.model.Answer
 import io.github.serogee.hive.core.model.RoomId
 import io.github.serogee.hive.core.model.RoomMode
@@ -359,10 +361,21 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
         HeroCard(
             badgeText = "ROOM CODE",
             title = room.room.code,
-            subtitle = "Players enter this code in the Sessions tab.\nAdmission: ${room.room.admission.label()}",
+            subtitle = "Players enter this code in the Sessions tab.\nAdmission: ${room.room.admission.label()}" +
+                (room.room.orderSummary()?.let { "\n$it" } ?: ""),
         ) {
+            val addresses = if (room.room.acceptsAccounts) emptyList() else LocalAppContainer.current.rooms.playerAddresses()
+            val link = lobbyJoinLink(room.room, addresses)
+            var showQr by rememberSaveable { mutableStateOf(false) }
+            if (link != null) {
+                Spacer(Modifier.height(4.dp))
+                QrTile(link, onOpen = { showQr = true })
+                if (showQr) {
+                    val players = room.participants.count { it.role == RoomRole.PLAYER && !it.left }
+                    QrFullScreen(link, playerCountLabel(players, room.room.maxPlayers), onClose = { showQr = false })
+                }
+            }
             if (!room.room.acceptsAccounts) {
-                val addresses = LocalAppContainer.current.rooms.playerAddresses()
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Players on this phone's Wi-Fi or hotspot need only the code. If their phone does not find the session, they also enter this address:",
@@ -393,6 +406,9 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            room.room.orderSummary()?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 
@@ -415,7 +431,8 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
         )
     }
 
-    SectionHeader(title = "In this session (${room.participants.size})")
+    val activePlayers = room.participants.count { it.role == RoomRole.PLAYER && !it.left }
+    SectionHeader(title = "In this session: ${playerCountLabel(activePlayers, room.room.maxPlayers)}")
 
     room.participants.forEach { participant ->
         val you = if (participant.id == room.you.id) " (you)" else ""
@@ -448,6 +465,12 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
         }
     }
 }
+
+/** "Questions shuffled" and "Choices shuffled" for the rules of the lobby, or null when the room shuffles nothing. */
+internal fun RoomSummary.orderSummary(): String? =
+    listOfNotNull("Questions shuffled".takeIf { shuffleQuestions }, "Choices shuffled".takeIf { shuffleChoices })
+        .joinToString(" · ")
+        .ifEmpty { null }
 
 private fun Connection.label() = when (this) {
     Connection.CONNECTING -> "Connecting…"

@@ -29,8 +29,8 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
             """
             INSERT INTO hive.rooms (id, code, title, host_name, host_account_id, mode, admission, status,
                 stack_json, created_at, deadline_at, revision, reveal_policy, question_index, question_open,
-                question_opened_at, speed_scoring, time_tiebreak)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                question_opened_at, speed_scoring, time_tiebreak, shuffle_questions, shuffle_choices, max_players)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             room.id.value,
             room.code,
@@ -50,6 +50,9 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
             room.questionOpenedAt,
             room.speedScoring,
             room.timeTiebreak,
+            room.shuffleQuestions,
+            room.shuffleChoices,
+            room.maxPlayers,
         )
         connection.insert(host)
     }
@@ -81,7 +84,7 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
     override suspend fun updateSettings(room: RoomRecord) = db.write { connection ->
         connection.update(
             "UPDATE hive.rooms SET title = ?, admission = ?, stack_json = ?, deadline_at = ?, reveal_policy = ?, speed_scoring = ?, " +
-                "time_tiebreak = ?, revision = ? WHERE id = ?",
+                "time_tiebreak = ?, shuffle_questions = ?, shuffle_choices = ?, max_players = ?, revision = ? WHERE id = ?",
             room.title,
             room.admission.name,
             HiveJson.encodeToString(StackSnapshot.serializer(), room.stack),
@@ -89,6 +92,9 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
             room.revealPolicy.name,
             room.speedScoring,
             room.timeTiebreak,
+            room.shuffleQuestions,
+            room.shuffleChoices,
+            room.maxPlayers,
             room.revision,
             room.id.value,
         )
@@ -276,6 +282,9 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
         questionOpenedAt = longOrNull("question_opened_at"),
         speedScoring = getBoolean("speed_scoring"),
         timeTiebreak = getBoolean("time_tiebreak"),
+        shuffleQuestions = getBoolean("shuffle_questions"),
+        shuffleChoices = getBoolean("shuffle_choices"),
+        maxPlayers = getInt("max_players").takeUnless { wasNull() },
     )
 
     private fun ResultSet.toParticipant() = ParticipantRecord(
