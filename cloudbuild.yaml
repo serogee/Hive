@@ -1,0 +1,20 @@
+# Builds the server image from the repository root and pushes it to Artifact Registry.
+# scripts/server-deploy.ps1 runs it with .\run server deploy, and sets each substitution below.
+steps:
+    - name: gcr.io/cloud-builders/docker
+      args:
+          - build
+          - '-f'
+          - server/Dockerfile
+          - '-t'
+          - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_SERVICE}:${_TAG}'
+          - .
+images:
+    - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_SERVICE}:${_TAG}'
+substitutions:
+    _REGION: asia-southeast1
+    _REPOSITORY: hive
+    _SERVICE: hive-server
+    _TAG: latest
+# The Gradle build in the Dockerfile takes several minutes on the default machine.
+timeout: 1800s

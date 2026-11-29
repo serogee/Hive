@@ -9,6 +9,7 @@ $Commands = [ordered]@{
     'server dev'    = @{ Script = 'server-dev.ps1'; Options = '[--reset]'; Help = 'Starts the demo server on port 8080, with fresh demo data after --reset.' }
     'server run'    = @{ Script = 'server-run.ps1'; Options = ''; Help = 'Builds the server and runs it with the settings in server\.env.' }
     'server docker' = @{ Script = 'server-docker.ps1'; Options = '[--down | --reset]'; Help = 'Runs the server image with Postgres in Docker. --reset deletes the local database.' }
+    'server deploy' = @{ Script = 'server-deploy.ps1'; Options = '[options]'; Help = 'Builds the server with Cloud Build and deploys it to Cloud Run.' }
 }
 
 function Show-Commands {

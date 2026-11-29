@@ -16,6 +16,7 @@ server/data
 server/.env
 .env
 compose.yaml
-render.yaml
+cloudbuild.yaml
+.gcloudignore
 *.jks
 *.keystore
