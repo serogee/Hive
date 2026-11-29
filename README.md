@@ -1,144 +1,363 @@
-# Hive
+<h1 align="center">
+  <img src=".github/assets/hive-header.svg" alt="Hive" width="230" height="80" />
+</h1>
 
-Hive is an offline-first Android app for creating question stacks, reviewing them alone, and hosting multiplayer quizzes over a local network or an online server.
+<p align="center">
+  <a href="#development">
+    <img src="https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin" />
+    <img src="https://img.shields.io/badge/Jetpack_Compose-4285F4?style=for-the-badge&amp;logo=jetpackcompose&amp;logoColor=white" alt="Jetpack Compose" />
+    <img src="https://img.shields.io/badge/Material_3-757575?style=for-the-badge&amp;logo=materialdesign&amp;logoColor=white" alt="Material 3" />
+    <img src="https://img.shields.io/badge/Ktor-087CFA?style=for-the-badge&amp;logo=ktor&amp;logoColor=white" alt="Ktor" />
+    <img src="https://img.shields.io/badge/Android_8.0%2B-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=20251C" alt="Android 8.0 and later" />
+    <img src="https://img.shields.io/badge/Gradle-02303A?style=for-the-badge&amp;logo=gradle&amp;logoColor=white" alt="Gradle" />
+  </a>
+</p>
 
-## Repository layout
+Hive is an offline-first Android app for creating question stacks, reviewing them solo, and hosting multiplayer quizzes over a local network or an online server.
 
-| Directory      | Contents                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------- |
-| `client/`      | Android app: Compose screens, ViewModels, local storage, networking, embedded host        |
-| `server/`      | Standalone Ktor server, for demos with local data or for production with Supabase sign-in |
-| `shared/core/` | Plain Kotlin models, API contracts, and quiz rules with no Android or Ktor dependency     |
-| `shared/host/` | Reusable room service and Ktor room handlers for the server and the embedded host         |
+**[Download the latest release](https://github.com/serogee/Hive/releases/latest)** · [Release notes](releases) · [Evaluation benchmarks](evaluation/README.md)
 
-## Requirements
+This README describes the current source. Check each release's notes for the features included in its APK.
 
-- JDK 17 or later
-- Android SDK with platform 37 (set `sdk.dir` in `local.properties`)
+## 📑 Contents
 
-## Scripts
+- [🚀 1. Quick start](#quick-start)
+- [📱 2. Demo](#demo)
+- [✨ 3. Features](#features)
+- [🔒 4. Privacy](#privacy)
+- [🛠️ 5. Development](#development)
+- [📜 6. License](#license)
+- [💬 7. Contact and support](#contact-and-support)
 
-Run `.\run` in the repository root on Windows to list the commands, or double-click `run.cmd` for a menu. Each command runs a script in `scripts`, and every option after the command goes to that script unchanged.
+<a id="quick-start"></a>
 
-- `.\run app build` runs the JVM tests, builds the debug app, and prints where it is.
-- `.\run app dev [server URL]` installs the debug app on the connected phone or emulator and opens it.
-- `.\run server dev [--reset]` starts the demo server on port 8080, with fresh demo data after `--reset`.
-- `.\run server docker [--down | --reset]` builds the server image and runs it with Postgres in Docker, as it runs when it is hosted. `--down` stops both, and `--reset` also deletes the local database. Copy `.env.example` to `.env` to change the port or the local password.
-- `.\run server run` builds the server and runs it with the settings in `server\.env`. Copy `server\.env.example` to make that file.
-- `.\run app release --setup-key` makes the signing key for releases, one time. Back up the key and the settings file that it prints.
-- `.\run app release 0.1.0` tests and builds a signed app from `main`, asks, then publishes the tag and the app as a GitHub release. The notes come from `releases\0.1.0.md`, or from the merges on `main` when there is no such file.
+## 🚀 1. Quick start
 
-To add a command, add one line to the table at the top of `scripts\run.ps1`, and put its script in `scripts`. In VS Code, the same commands are in Terminal > Run Task.
+1. Download and install the APK from [GitHub Releases](https://github.com/serogee/Hive/releases).
+2. Open Hive and tap **Use Hive without an account**, or sign in with Google to sync stacks and host online sessions.
+3. Tap **Create Stack** (or **Import File** in **Stacks**) to build a set of questions, then tap **Review** to practice on your own.
+4. Tap **Host Quiz** to run a live session on your phone over Wi-Fi or hotspot, or on the online server. Players join by entering the 6-character room code or scanning the lobby QR code.
 
-Installed apps find new releases with Check for updates in Account > Settings. It reads the releases of `serogee/Hive` on GitHub, or of the `owner/name` in `hive.updatesRepo` in `gradle.properties`. It downloads only the `hive-<version>.apk` that `.\run app release` attaches, and it installs the file only when the package, the version, and the signing key match the installed app. Phones read GitHub without an account, so the repository must be public. A debug app can check, but it cannot install a release.
+Hive requires Android 8.0 (API 26) or later. Creating stacks, solo review, hosting on a phone, and joining nearby phones work without an account or internet access. Camera access is optional and used only for scanning lobby QR codes.
 
-## Common commands
+<a id="demo"></a>
 
-Run all JVM tests:
+## 📱 2. Demo
+
+|                                             Home                                              |                                              My Stacks                                               |                                               Quiz Review                                                |                                             Host Lobby                                             |
+| :-------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------: |
+|         <img src=".github/assets/demo-home.jpg" alt="Hive Home screen" width="200" />         |         <img src=".github/assets/demo-stacks.jpg" alt="Hive My Stacks screen" width="200" />         |          <img src=".github/assets/demo-review.png" alt="Hive Quiz Review screen" width="200" />          |        <img src=".github/assets/demo-lobby.jpg" alt="Hive Host Lobby screen" width="200" />        |
+| Join by code or QR, toggle local host address, create or host stacks, and browse recent sets. | Create stacks, import files, search or filter your library, and jump straight into Host or Practice. | Solo practice with progress indicators, multiple-choice cards, pause/abandon controls, and audio toggle. | Live room code, scannable QR code, local hotspot/LAN address fallback, and connected players list. |
+
+<a id="features"></a>
+
+## ✨ 3. Features
+
+### Question stacks and import/export
+
+- Create and edit stacks locally in Room storage with three question types: Multiple Choice, True/False, and Identification (with configurable case, symbol, and typo matching rules).
+- Import stacks from CSV or JSON files, export stacks as JSON, or use Hive's built-in reusable prompt format to prepare importable stacks from study notes.
+- Search, filter, and browse recent stacks from Home and My Stacks.
+
+### Solo review
+
+- Practice any stack offline in **Quiz Review** or **Flashcard Review**.
+- Pause and resume sessions in progress, toggle background music, and review finished attempt history.
+
+### Offline and local-network hosting
+
+- Host a multiplayer quiz directly on your phone using an embedded Ktor server — no internet connection or central server required.
+- Share a 6-character room code, a scannable `hive://join` QR code, or a local IP address (`host:8090`) over Wi-Fi or a mobile hotspot.
+- Runs as a foreground service while active and stops automatically when the quiz ends.
+
+### Online multiplayer and cloud sync
+
+- Host and join **Discussion** (host-paced) and **Asynchronous** (self-paced with deadline) quiz sessions over WebSockets with automatic reconnection.
+- Sign in with Google to sync stacks, finished reviews, local quiz results, and online session history across devices.
+- Offline changes queue automatically and sync when the server is reachable again. Conflicting edits on two devices preserve the first-arriving copy and save the other as a separate stack with `(from this phone)` appended.
+
+### In-app updates
+
+- Check for new releases from **Account > Settings > Check for updates**.
+- Reads public GitHub Releases (`serogee/Hive`, or `hive.updatesRepo` if customized), downloads only `hive-<version>.apk`, and verifies package name, version code, and signing key before opening Android's installer.
+
+<a id="privacy"></a>
+
+## 🔒 4. Privacy
+
+- **Offline-first with no ads or analytics.** Guests keep all stacks, reviews, and local session results strictly on their phone.
+- **Optional account sync.** When signed in with Google, your stacks, finished reviews, local quiz results, and online sessions sync with the configured Hive server (Supabase Auth + Postgres).
+- **Clear account controls.** First sign-in on a phone with existing stacks asks once whether to upload them or keep them local. **Log Out** asks whether to keep synced stacks on the phone. **Reset Data** lets you clear this phone only or delete synced server data as well. **Unsync and delete account** removes the account from Supabase Auth and deletes server-side records.
+- **Updates are requested by you.** Update checks and APK downloads contact GitHub directly without sending personal data or diagnostics.
+- **No cloud upload for local hosting.** Quizzes hosted on a phone stay on the local Wi-Fi or hotspot network.
+
+### Permissions
+
+| Permission                                                     | Purpose                                                                                                                                 |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `INTERNET` and `ACCESS_NETWORK_STATE`                          | Connect to the online server, join or host local-network sessions, sign in with Google, and check GitHub Releases for updates.          |
+| `CHANGE_WIFI_STATE`                                            | Support local-network discovery and hosting on the device.                                                                              |
+| `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_CONNECTED_DEVICE` | Keep the embedded quiz server running reliably while your phone hosts a local session.                                                  |
+| `POST_NOTIFICATIONS`                                           | Show the active hosting notification while a local session is running.                                                                  |
+| `CAMERA` (optional)                                            | Scan lobby QR codes offline using CameraX and bundled ML Kit barcode scanning. Phones without a camera can type the room code manually. |
+| `REQUEST_INSTALL_PACKAGES`                                     | Open Android's package installer for a release APK you downloaded in Settings. Android still requires confirmation.                     |
+
+<a id="development"></a>
+
+## 🛠️ 5. Development
+
+### Repository layout
+
+| Directory      | Contents                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `client/`      | Android app: Jetpack Compose screens, ViewModels, Room database, DataStore, Ktor client, and embedded host |
+| `server/`      | Standalone Ktor server for local demos (SQLite) or production (Supabase Auth + Postgres)                   |
+| `shared/core/` | Plain Kotlin models, API contracts, and quiz rules with no Android or Ktor dependency                      |
+| `shared/host/` | Reusable room service and Ktor room handlers shared by the server and the embedded phone host              |
+| `evaluation/`  | Automated reliability and performance benchmark runner (`R1`–`R5`, `P1`–`P3`)                              |
+| `scripts/`     | PowerShell helper scripts invoked through `.\run`                                                          |
+
+### Requirements
+
+- Git and Android Studio, or the Android command-line tools.
+- JDK 17 or later (set `JAVA_HOME` when building from the command line).
+- Android SDK Platform 37 (set `sdk.dir` in `local.properties` or open the project in Android Studio to generate it).
+- The included Gradle wrapper. A separate Gradle installation is not required.
+- Optional, for Docker, Cloud Run, and GitHub releases: Docker Desktop, [Google Cloud CLI (`gcloud`)](https://cloud.google.com/sdk/docs/install), and [GitHub CLI (`gh`)](https://cli.github.com).
+
+Dependency versions are managed in [gradle/libs.versions.toml](gradle/libs.versions.toml).
+
+### Build and run locally
+
+Clone the repository and build the debug APK:
 
 ```powershell
-.\gradlew.bat test
+git clone https://github.com/serogee/Hive.git
+cd Hive
+.\gradlew.bat :client:assembleDebug
 ```
 
-Start the demo server on port 8080:
+On Windows, run `.\run` in the repository root to list helper commands, or double-click `run.cmd` for an interactive menu (the same commands are available in VS Code under **Terminal > Run Task**):
+
+- `.\run app build` — runs JVM tests, builds the debug APK, and prints its path.
+- `.\run app dev [server URL]` — builds, installs, and launches the debug app on a connected phone or emulator.
+- `.\run server dev [--reset]` — starts the local demo server on port `8080` (`--reset` wipes and re-seeds `server/data/hive-demo.db`).
+- `.\run server docker [--down | --reset]` — builds the server Docker image and runs it alongside local Postgres via `compose.yaml`. Copy `.env.example` to `.env` to change the port or local database password.
+- `.\run server run` — builds and runs the server locally using `server\.env` (copy `server\.env.example` first).
+- `.\run app release --setup-key` — generates the release signing keystore once and writes its properties to your user `gradle.properties`.
+- `.\run app release <version>` — runs tests, builds a signed APK from `main`, tags `v<version>`, and publishes a GitHub Release.
+- `.\run eval all` — runs the local evaluation benchmark suite (see [evaluation/README.md](evaluation/README.md)).
+
+### Checks and common Gradle commands
 
 ```powershell
-.\gradlew.bat :server:run
+.\gradlew.bat test                     # Run all JVM unit and integration tests
+.\gradlew.bat :server:run              # Start the demo server on port 8080
+.\gradlew.bat :server:resetDemo        # Reset demo seed data (stop server first)
+.\gradlew.bat :client:installDebug     # Build and install debug APK on a connected device
 ```
 
-Replace the demo data with fresh seed data (stop the server first):
+On macOS or Linux, replace `.\gradlew.bat` with `bash ./gradlew`. Helper scripts in `scripts/` use PowerShell.
 
-```powershell
-.\gradlew.bat :server:resetDemo
-```
+---
 
-Build and install the debug app on a connected phone:
+### Full production setup (Google, Supabase, Cloud Run, and Gradle)
 
-```powershell
-.\gradlew.bat :client:installDebug
-```
+Stacks, solo review, hosting on a phone, and joining nearby phones work without any cloud setup. To enable **Google sign-in**, **cloud sync**, **online multiplayer**, and **signed releases**, follow these steps in order.
 
-## Sign-in and the online server
+#### Step 1: Create the release signing key and collect SHA-1 fingerprints
 
-Stacks, reviews, hosting on a phone, and joining nearby phones work without any of this. Google sign-in turns itself on when the app is built with three values. Put them in `%USERPROFILE%\.gradle\gradle.properties`, outside the repository:
+Google Sign-In on Android requires SHA-1 certificate fingerprints for both your debug keystore and your release keystore.
+
+1. Generate the release signing keystore once:
+
+    ```powershell
+    .\run app release --setup-key
+    ```
+
+    This creates `%USERPROFILE%\.android\hive-release.jks`, appends the four `hive.signing.*` properties to `%USERPROFILE%\.gradle\gradle.properties`, and prints the **release SHA-1** fingerprint. Back up both the `.jks` file and your user `gradle.properties` in a private location — without the same keystore, future releases cannot update installed apps.
+
+2. Get your **debug SHA-1** fingerprint (needed for Google Sign-In on debug builds):
+
+    ```powershell
+    .\gradlew.bat :client:signingReport
+    ```
+
+    Copy the `SHA1` value under `Variant: debug`.
+
+#### Step 2: Configure Google Cloud and OAuth credentials
+
+1. Create or select a project in the [Google Cloud Console](https://console.cloud.google.com).
+2. Install the Google Cloud CLI, sign in, and select the project:
+
+    ```powershell
+    gcloud auth login
+    gcloud config set project <PROJECT_ID>
+    ```
+
+3. Enable the required Google Cloud APIs:
+
+    ```powershell
+    gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
+    ```
+
+4. In Google Cloud Console, go to **Google Auth Platform** (or **APIs & Services > OAuth consent screen**) and configure the consent screen (External, app name `Hive`, support email, and test users if still in Testing mode).
+5. Create **three OAuth 2.0 Client IDs** under **Clients / Credentials**:
+    - **Web application client** (used by Credential Manager on Android and by Supabase Auth):
+        - Authorized redirect URI: `https://<YOUR_SUPABASE_PROJECT_REF>.supabase.co/auth/v1/callback`
+        - Save the **Web Client ID** (`...apps.googleusercontent.com`) and **Client Secret**.
+    - **Android client (debug)**:
+        - Package name: `io.github.serogee.hive`
+        - SHA-1: your **debug SHA-1** from Step 1.
+    - **Android client (release)**:
+        - Package name: `io.github.serogee.hive`
+        - SHA-1: your **release SHA-1** from Step 1.
+
+#### Step 3: Configure Supabase (Auth and Postgres)
+
+1. Create a project in [Supabase](https://supabase.com/dashboard).
+2. In **Authentication > Sign In / Providers > Google**, enable Google and enter:
+    - **Client IDs**: your **Web Client ID** from Step 2 (listed first).
+    - **Client Secret**: your **Web Client Secret** from Step 2.
+    - Turn on **Skip nonce checks** if required by your Android Credential Manager configuration, or leave default if nonce validation is configured end-to-end.
+3. _(Optional, for running online evaluation benchmarks)_ In **Authentication > URL Configuration > Redirect URLs**, add `http://localhost:53682/**` so the benchmark runner's browser PKCE sign-in can redirect locally.
+4. Collect these four values from Supabase:
+    - **Project URL** (`https://<project-ref>.supabase.co`) — **Project Settings > Data API**.
+    - **Publishable key** (`sb_publishable_...`) — **Project Settings > API Keys > Publishable key** (safe for the Android client).
+    - **Secret key** (`sb_secret_...`) — **Project Settings > API Keys > Secret keys** (server-only; used by the server to delete accounts via the Supabase Admin API).
+    - **Session pooler `DATABASE_URL`** — **Connect > Session pooler** (`postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres`). Percent-encode any special characters in the password.
+
+> [!CAUTION]
+> Never put the Google Client Secret, Supabase Secret key, or `DATABASE_URL` in the Android app, `gradle.properties`, or the Git repository.
+
+#### Step 4: Deploy the server to Google Cloud Run
+
+The production server builds from `server/Dockerfile` using `cloudbuild.yaml` and runs on Cloud Run.
+
+1. Create a Docker repository named `hive` in Artifact Registry in your chosen region (default `asia-southeast1`):
+
+    ```powershell
+    gcloud artifacts repositories create hive --repository-format=docker --location=asia-southeast1
+    ```
+
+2. Store the three server secrets in **Secret Manager** (write each value to a temporary file with no trailing newline, create the secret, then delete the temporary file):
+
+    ```powershell
+    gcloud secrets create SUPABASE_URL --data-file=<path-to-supabase-url>
+    gcloud secrets create DATABASE_URL --data-file=<path-to-database-url>
+    gcloud secrets create SUPABASE_SECRET_KEY --data-file=<path-to-supabase-secret-key>
+    ```
+
+3. Grant the Cloud Run runtime service account (by default `<PROJECT_NUMBER>-compute@developer.gserviceaccount.com`) the **Secret Manager Secret Accessor** (`roles/secretmanager.secretAccessor`) role on those secrets or on the project.
+4. Build and deploy the server:
+
+    ```powershell
+    .\run server deploy
+    ```
+
+    Optional flags: `--project <id>`, `--region <region>` (default `asia-southeast1`), `--service <name>` (default `hive-server`), `--repository <name>` (default `hive`), `--min-instances 0|1` (default `1`).
+
+    The deploy script configures Cloud Run with:
+    - `--max-instances=1` — Session events and room locks live in one server process; a second instance would split active rooms.
+    - `--min-instances=1` — Keeps one warm instance so players never wait on cold starts (pass `--min-instances 0` to scale to zero when idle).
+    - `--timeout=3600` — One-hour WebSocket lifetime (the maximum Cloud Run allows); the client reconnects automatically if closed.
+    - `--no-cpu-throttling` — Keeps question timers and session deadlines running between HTTP requests.
+    - `HIVE_MODE=production` and `--set-secrets` for `SUPABASE_URL`, `DATABASE_URL`, and `SUPABASE_SECRET_KEY`.
+    - A startup probe on `/v1/health` so traffic routes only after database migrations and startup finish.
+
+    When finished, the script prints the Cloud Run service URL (for example `https://hive-server-xxxx.a.run.app`). Save it for Step 5.
+
+**Notes on server database and local production runs:**
+
+- The server automatically creates and migrates its Postgres tables on startup in a schema that the publishable key cannot read.
+- Without `DATABASE_URL`, sessions stay in memory and end when the server stops.
+- Without `SUPABASE_URL`, the server starts and guests can join sessions, but sign-in is disabled.
+- Without `SUPABASE_SECRET_KEY`, the server refuses **Unsync and delete account** requests.
+- Add `?sslmode=disable` to `DATABASE_URL` **only** for a private local database such as `compose.yaml`; every other connection uses TLS.
+- To run the server locally against Supabase, copy `server\.env.example` to `server\.env`, set `HIVE_MODE=production` and the variables above, and run `.\run server run`.
+
+#### Step 5: Configure `%USERPROFILE%\.gradle\gradle.properties`
+
+Put the client build settings in your user Gradle properties file (`%USERPROFILE%\.gradle\gradle.properties` on Windows, `~/.gradle/gradle.properties` on macOS/Linux), outside the repository:
 
 ```properties
+# Online server and Google sign-in
+hive.serverUrl=https://your-hive-server.a.run.app
 hive.supabaseUrl=https://your-project.supabase.co
-hive.supabaseKey=your-publishable-key
+hive.supabaseKey=sb_publishable_your_publishable_key
 hive.googleWebClientId=your-web-client-id.apps.googleusercontent.com
-hive.serverUrl=https://your-hive-server.example
+
+# Optional: override the GitHub repository checked by Settings > Check for updates (default: serogee/Hive)
+# hive.updatesRepo=owner/repo
+
+# Release signing (written automatically by .\run app release --setup-key)
+hive.signing.storeFile=C:/Users/you/.android/hive-release.jks
+hive.signing.storePassword=your-store-password
+hive.signing.keyAlias=hive
+hive.signing.keyPassword=your-key-password
 ```
 
-`hive.serverUrl` is the server that the app uses at first. Without it, a release app has no server, and a debug app looks for a demo server on the computer of the emulator. Never put the Google client secret or a Supabase secret key in the app.
+- `hive.serverUrl` sets the default server URL embedded in the app. Without it, a release build has no default server and a debug build defaults to `http://10.0.2.2:8080` (the emulator's host machine).
+- Google sign-in activates automatically when `hive.supabaseUrl`, `hive.supabaseKey`, and `hive.googleWebClientId` are all set.
 
-On the server, set `HIVE_MODE=production` and `SUPABASE_URL` in `server\.env`. Without `SUPABASE_URL`, the server starts and guests can join sessions, but nobody can sign in.
+| Situation                            | What users see                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| A sign-in property is missing        | **Continue with Google** is disabled with a lock and _"Sign-in is down right now"_                      |
+| Signed out and server is unreachable | Online features are disabled with _"The server is down right now"_ or _"The server is not set up"_      |
+| Signed in and server is unreachable  | Online features show a dashed outline and _"Connection is currently unavailable"_; users stay signed in |
+| Server runs without `SUPABASE_URL`   | Account-required features are disabled with _"Sign-in is down right now"_                               |
 
-Set `DATABASE_URL` to the session pooler address of the Supabase project to keep sessions in Postgres. The server makes and updates its tables when it starts, in a schema that the publishable key cannot read. Without `DATABASE_URL`, sessions are kept in memory and end when the server stops.
+Debug builds also include demo accounts for the local demo server; release builds do not.
 
-Add `?sslmode=disable` only for a database on a private network, such as the one in `compose.yaml`. Every other address is encrypted.
+#### Step 6: Build and publish a release
 
-Set `SUPABASE_SECRET_KEY` so that people can delete their accounts with Unsync and delete account. Copy it from Supabase, in Project Settings > API Keys > Secret keys, and keep it only in Secret Manager, never in the app or the repository. The server sends it to the Supabase Admin API in the `apikey` header and never prints it. Without it, the server refuses to delete accounts.
+1. Make sure you are on a clean `main` branch synced with `origin/main` and signed in to GitHub CLI (`gh auth login`).
+2. Optionally write release notes in `releases/<version>.md` (if omitted, the script generates notes from merges on `main` since the previous tag).
+3. Run:
 
-The production server runs on Google Cloud Run. `cloudbuild.yaml` builds the image from `server/Dockerfile` with Cloud Build and pushes it to Artifact Registry. `.\run server deploy` runs that build, then deploys the image. The script and `cloudbuild.yaml` are for a first-time setup. Each run of the script replaces the settings of the service with the settings below. A Cloud Build trigger that already builds `server/Dockerfile` directly does not read `cloudbuild.yaml`, so this file does not change that trigger. Before the first deploy:
+    ```powershell
+    .\run app release 0.2.2
+    ```
 
-1. Install the Google Cloud CLI, run `gcloud auth login`, and set the project with `gcloud config set project <id>`.
-2. Turn on the Cloud Run, Cloud Build, Artifact Registry, and Secret Manager APIs for the project.
-3. Make a Docker repository named `hive` in Artifact Registry, in the region of the server. The script prints the command when the repository is missing.
-4. Add `SUPABASE_URL`, `DATABASE_URL`, and `SUPABASE_SECRET_KEY` to Secret Manager, and give the Cloud Run service account the Secret Manager Secret Accessor role.
+    The script runs all JVM tests, builds the signed APK (`build/release/hive-<version>.apk`), asks for confirmation, pushes tag `v<version>`, and publishes the GitHub Release. Installed apps can then update from **Account > Settings > Check for updates** (the repository must be public so phones can check GitHub without signing in; debug builds can check for updates but cannot install a signed release).
 
-The script uses the region `asia-southeast1` and the service `hive-server` unless you give `--region` and `--service`. It sets these Cloud Run settings:
+---
 
-- `--max-instances=1`: Session events and room locks live in one server process. A second instance would split a session between two processes.
-- `--timeout=3600`: Cloud Run ends a WebSocket when the request timeout ends. One hour is the longest timeout. The app connects again when the WebSocket closes.
-- `--no-cpu-throttling`: Question timers and session deadlines run between requests. Without it, Cloud Run stops the CPU when no request is open, and timers stop.
-- `--min-instances=1`: One instance always runs, so that Players never wait for the server to start. Use `--min-instances 0` to stop the server when nobody uses it, which costs less. The first request after that waits for the server to start.
-- `HIVE_MODE=production`, and the three values from Secret Manager with `--set-secrets`. The script never reads or prints them.
-- A startup probe on `/v1/health`, so that Cloud Run sends requests only after the server is ready.
+### Verification walkthroughs
 
-The script prints the address of the service at the end. Set `hive.serverUrl` to that address before you build a release, because a release app uses it as its first server.
+#### Two-phone demo with the local demo server
 
-| Situation                                    | What users see                                                                                              |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| A value is missing                           | Continue with Google is greyed out with a lock and "Sign-in is down right now"                              |
-| Signed out, and the server cannot be reached | Online features are greyed out with a lock and "The server is down right now" or "The server is not set up" |
-| Signed in, and the server cannot be reached  | Online features have a dashed outline and "Connection is currently unavailable". Users stay signed in.      |
-| The server runs without `SUPABASE_URL`       | Features that need an account are greyed out with "Sign-in is down right now"                               |
+The demo server stores data in `server/data/hive-demo.db` with two demo accounts (`alex` and `sam`, password `hive-demo`) and three seeded sessions: `NETDSC` (Discussion lobby hosted by Alex), `NETASY` (Asynchronous session hosted by Sam), and `NETEND` (ended session with a tie).
 
-Account shows the state of the server, with Retry when it is down. Debug apps also have the demo accounts for the demo server. Release apps do not.
+1. Connect the computer and both phones to the same Wi-Fi network and start `.\run server dev` (allow Java through Windows Firewall if prompted). Note the printed LAN address, such as `http://192.168.1.20:8080`.
+2. On both phones, tap **Use Hive without an account**, open **Account > Settings**, enter that server address, and tap **Test and Save**.
+3. On the Host phone, sign in as `alex` under **Account Sign In**, open **Sessions**, and open the `NETDSC` Discussion session.
+4. On the Player phone, stay signed out, enter `NETDSC` on Home, tap **Join**, enter a name, and join as a guest.
+5. Start the quiz from the Host phone, submit answers on the Player phone, and step through to the final results.
 
-## What syncs
+#### Offline demo without a server
 
-Guests keep everything on their phone. A signed-in account syncs through a server that keeps accounts, which is the demo server or a production server with `DATABASE_URL`:
+1. Turn off mobile data on both phones, enable the Host phone's hotspot, and connect the Player phone to it.
+2. On both phones, choose **Use Hive without an account**. On the Host phone, create a stack and save it.
+3. Tap **Host Quiz**, select the stack, keep **On this phone** selected, and tap **Create Session**. The lobby shows the room code, QR code, and local address (such as `192.168.43.1:8090`).
+4. On the Player phone, scan the QR code or enter the room code (and the local address if needed) to join as a guest and run the quiz.
 
-- Stacks, with every question. A deleted stack is deleted on the other phones too.
-- Finished reviews, and the results of quizzes hosted on a phone or played on a nearby Host's phone.
-- The account's online sessions, hosted and played, which come from the server itself.
+<a id="license"></a>
 
-The phone syncs after sign-in, when the app starts, a few seconds after a change, when the server can be reached again, and with Sync now in Account. Changes made offline wait on the phone. When two phones change the same stack, the account keeps the change that arrived first, and the other phone saves its own as a new stack, with "(from this phone)" after the title.
+## 📜 6. License
 
-The first sign-in on a phone that already has stacks asks one time whether to upload them or keep them on that phone only. Log Out asks whether to keep the synced stacks on the phone. Reset Data asks whether to reset this phone only, or the account too. The account option deletes what the server keeps, after a second question.
+Copyright (C) 2026 [serogee](https://github.com/serogee), [jimuelperez](https://github.com/jimuelperez), [Kemeno01](https://github.com/Kemeno01), and Hive contributors.
 
-## Two-phone demo with the demo server
+Hive is free software. You can redistribute it and modify it under the GNU General Public License, as published by the Free Software Foundation, either version 3 of the License or, at your option, any later version.
 
-The demo server stores its data in `server/data/hive-demo.db`. It has two fictional accounts, `alex` and `sam`, both with the password `hive-demo`. The seeded sessions use the codes `NETDSC` (Discussion lobby hosted by Alex), `NETASY` (Asynchronous session hosted by Sam), and `NETEND` (ended session whose results include a tie). When a server update changes the database layout, the next start replaces the demo data.
+See [LICENSE](LICENSE) for the full terms. SPDX identifier: `GPL-3.0-or-later`.
 
-1. Connect the laptop and both phones to the same Wi-Fi network.
-2. Start the demo server. It prints the addresses that phones can use, such as `http://192.168.1.20:8080`. Allow Java through Windows Firewall when asked.
-3. On each phone, tap Use Hive without an account on the Welcome screen. Open Accounts, tap Settings, enter that address under Server Address, and tap Test and Save.
-4. On the Host phone, sign in as `alex` under Account Sign In in the same Settings, open Sessions, and tap the Discussion session under Online Sessions.
-5. On the Player phone, stay signed out, enter `NETDSC` as the session code on Home, tap Join, enter a name, and join as a guest.
-6. Both lobbies now list Alex Rivera as Host and the guest's name below.
-7. On the Host phone, tap Start quiz. The Player phone shows the first question.
-8. On the Player phone, choose an answer and tap Confirm. It shows Answer received after the server saves it, and the Host phone counts the answer.
-9. On the Host phone, close the question, then tap Next question or end the quiz. After the quiz ends, both phones show the results.
+Hive is distributed without any warranty. Third-party components retain their own licenses and notices.
 
-## Offline demo without a server
+<a id="contact-and-support"></a>
 
-This checks that a fresh phone can create, review, and host a stack with no internet and no demo server.
+## 💬 7. Contact and support
 
-1. Turn off mobile data on both phones. On the Host phone, turn on the hotspot. Connect the Player phone to that hotspot.
-2. On both phones, tap Use Hive without an account on the Welcome screen. On the Host phone, tap Create Stack on Home and write a few questions. Tap Save.
-3. On Home, tap Review, choose the stack, choose Quiz Review or Flashcard Review, and answer the questions.
-4. On Home, tap Host Quiz and choose the stack. Keep On this phone selected, turn on Use my name or enter a name, and tap Create Session. The lobby shows the session code, and an address such as `192.168.43.1:8090`.
-5. On the Player phone, enter the code on Home, tap Join, enter a name, and join as a guest. If the session is not found, enter the address from the lobby.
-6. Run the quiz as in the demo above. After the quiz ends, the phone stops serving sessions by itself. To end a session early, open it in Sessions and tap End session for everyone.
+For bug reports, feature requests, or questions, [open a GitHub issue](https://github.com/serogee/Hive/issues).
+
+For a device or session issue, include your Hive version, phone model, Android version, whether you were hosting locally or using an online server, and reproduction steps. Describe what you expected and what happened.
