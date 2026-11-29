@@ -3,3 +3,5 @@ gradlew text eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.jar binary
+# The evaluation fixtures compare line breaks exactly.
+evaluation/src/test/resources/* text eol=lf

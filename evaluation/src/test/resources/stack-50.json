@@ -1,0 +1,718 @@
+{
+    "format": "hive-stack",
+    "version": 1,
+    "title": "Evaluation stack, 50 questions",
+    "questions": [
+        {
+            "type": "multiple_choice",
+            "prompt": "Which OSI layer routes packets between networks?",
+            "choices": [
+                {
+                    "text": "Physical",
+                    "correct": false
+                },
+                {
+                    "text": "Data link",
+                    "correct": false
+                },
+                {
+                    "text": "Network",
+                    "correct": true
+                },
+                {
+                    "text": "Transport",
+                    "correct": false
+                }
+            ],
+            "explanation": "Routers work at the network layer.",
+            "points": 2,
+            "seconds": 30
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which device forwards frames by MAC address?",
+            "choices": [
+                {
+                    "text": "Hub",
+                    "correct": false
+                },
+                {
+                    "text": "Switch",
+                    "correct": true
+                },
+                {
+                    "text": "Router",
+                    "correct": false
+                }
+            ],
+            "points": 1
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Pick the private IPv4 range.",
+            "choices": [
+                {
+                    "text": "8.8.8.0/24",
+                    "correct": false
+                },
+                {
+                    "text": "192.168.0.0/16",
+                    "correct": true
+                }
+            ],
+            "points": 1,
+            "seconds": 15
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which protocol is called \"connectionless\"?",
+            "choices": [
+                {
+                    "text": "TCP",
+                    "correct": false
+                },
+                {
+                    "text": "UDP",
+                    "correct": true
+                },
+                {
+                    "text": "SCTP",
+                    "correct": false
+                },
+                {
+                    "text": "QUIC",
+                    "correct": false
+                },
+                {
+                    "text": "DCCP",
+                    "correct": false
+                }
+            ],
+            "explanation": "UDP sends datagrams without a handshake, so it is \"connectionless\".",
+            "points": 3
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "What does DNS translate, in short?",
+            "choices": [
+                {
+                    "text": "Names to addresses",
+                    "correct": true
+                },
+                {
+                    "text": "Addresses to MACs",
+                    "correct": false
+                },
+                {
+                    "text": "Ports to services",
+                    "correct": false
+                },
+                {
+                    "text": "Frames to packets",
+                    "correct": false
+                }
+            ],
+            "points": 1
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which port does HTTPS use by default?",
+            "choices": [
+                {
+                    "text": "80",
+                    "correct": false
+                },
+                {
+                    "text": "443",
+                    "correct": true
+                },
+                {
+                    "text": "8080",
+                    "correct": false
+                },
+                {
+                    "text": "22",
+                    "correct": false
+                },
+                {
+                    "text": "21",
+                    "correct": false
+                },
+                {
+                    "text": "25",
+                    "correct": false
+                }
+            ],
+            "points": 1,
+            "seconds": 10
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Café, naïve, and señor are written in which script?",
+            "choices": [
+                {
+                    "text": "Latin",
+                    "correct": true
+                },
+                {
+                    "text": "Cyrillic",
+                    "correct": false
+                },
+                {
+                    "text": "Greek",
+                    "correct": false
+                }
+            ],
+            "explanation": "They use Latin letters with accents.",
+            "points": 1
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which of these is a 2-byte value, commonly?",
+            "choices": [
+                {
+                    "text": "char in C",
+                    "correct": false
+                },
+                {
+                    "text": "short in C",
+                    "correct": true
+                },
+                {
+                    "text": "double in C",
+                    "correct": false
+                },
+                {
+                    "text": "pointer on 64-bit",
+                    "correct": false
+                }
+            ],
+            "points": 1
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Choose the correct order, from first to last:\nphysical, data link, network",
+            "choices": [
+                {
+                    "text": "Yes",
+                    "correct": true
+                },
+                {
+                    "text": "No",
+                    "correct": false
+                }
+            ],
+            "points": 2,
+            "seconds": 20
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which command shows IP settings on Windows?",
+            "choices": [
+                {
+                    "text": "ipconfig",
+                    "correct": true
+                },
+                {
+                    "text": "ifconfig",
+                    "correct": false
+                },
+                {
+                    "text": "ip a",
+                    "correct": false
+                },
+                {
+                    "text": "netstat -r",
+                    "correct": false
+                }
+            ],
+            "points": 1
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "A router, a switch, and a hub: which one is the oldest design?",
+            "choices": [
+                {
+                    "text": "Router",
+                    "correct": false
+                },
+                {
+                    "text": "Switch",
+                    "correct": false
+                },
+                {
+                    "text": "Hub",
+                    "correct": true
+                }
+            ],
+            "points": 1
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which language is this: \"Bonjour, ça va?\"",
+            "choices": [
+                {
+                    "text": "Spanish",
+                    "correct": false
+                },
+                {
+                    "text": "French",
+                    "correct": true
+                },
+                {
+                    "text": "Italian",
+                    "correct": false
+                },
+                {
+                    "text": "Portuguese",
+                    "correct": false
+                }
+            ],
+            "points": 1,
+            "seconds": 25
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "What is 2 + 2 × 3?",
+            "choices": [
+                {
+                    "text": "12",
+                    "correct": false
+                },
+                {
+                    "text": "8",
+                    "correct": true
+                },
+                {
+                    "text": "10",
+                    "correct": false
+                },
+                {
+                    "text": "6",
+                    "correct": false
+                }
+            ],
+            "points": 2
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which status code means \"Not Found\"?",
+            "choices": [
+                {
+                    "text": "200",
+                    "correct": false
+                },
+                {
+                    "text": "301",
+                    "correct": false
+                },
+                {
+                    "text": "404",
+                    "correct": true
+                },
+                {
+                    "text": "500",
+                    "correct": false
+                }
+            ],
+            "explanation": "404 means the server found nothing at that path.",
+            "points": 1
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which one is a NoSQL database?",
+            "choices": [
+                {
+                    "text": "PostgreSQL",
+                    "correct": false
+                },
+                {
+                    "text": "SQLite",
+                    "correct": false
+                },
+                {
+                    "text": "MongoDB",
+                    "correct": true
+                }
+            ],
+            "points": 1,
+            "seconds": 60
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "What does CPU stand for?",
+            "choices": [
+                {
+                    "text": "Central Processing Unit",
+                    "correct": true
+                },
+                {
+                    "text": "Computer Personal Unit",
+                    "correct": false
+                },
+                {
+                    "text": "Central Program Utility",
+                    "correct": false
+                }
+            ],
+            "points": 1
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which planet is called the Red Planet?",
+            "choices": [
+                {
+                    "text": "Venus",
+                    "correct": false
+                },
+                {
+                    "text": "Mars",
+                    "correct": true
+                },
+                {
+                    "text": "Jupiter",
+                    "correct": false
+                },
+                {
+                    "text": "Saturn",
+                    "correct": false
+                },
+                {
+                    "text": "Mercury",
+                    "correct": false
+                }
+            ],
+            "points": 1,
+            "seconds": 5
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which symbol starts a comment in Python?",
+            "choices": [
+                {
+                    "text": "//",
+                    "correct": false
+                },
+                {
+                    "text": "#",
+                    "correct": true
+                },
+                {
+                    "text": "--",
+                    "correct": false
+                },
+                {
+                    "text": "/*",
+                    "correct": false
+                }
+            ],
+            "points": 1
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Pick the prime number.",
+            "choices": [
+                {
+                    "text": "21",
+                    "correct": false
+                },
+                {
+                    "text": "27",
+                    "correct": false
+                },
+                {
+                    "text": "29",
+                    "correct": true
+                },
+                {
+                    "text": "33",
+                    "correct": false
+                }
+            ],
+            "explanation": "29 has no divisors other than 1 and itself.",
+            "points": 4,
+            "seconds": 45
+        },
+        {
+            "type": "multiple_choice",
+            "prompt": "Which unit measures electric current?",
+            "choices": [
+                {
+                    "text": "Volt",
+                    "correct": false
+                },
+                {
+                    "text": "Ohm",
+                    "correct": false
+                },
+                {
+                    "text": "Ampere",
+                    "correct": true
+                },
+                {
+                    "text": "Watt",
+                    "correct": false
+                },
+                {
+                    "text": "Joule",
+                    "correct": false
+                },
+                {
+                    "text": "Tesla",
+                    "correct": false
+                }
+            ],
+            "points": 100
+        },
+        {
+            "type": "true_false",
+            "prompt": "TCP delivers bytes in the order they were sent.",
+            "answer": true,
+            "explanation": "Sequence numbers put segments back in order.",
+            "points": 1
+        },
+        {
+            "type": "true_false",
+            "prompt": "UDP retransmits lost datagrams automatically.",
+            "answer": false,
+            "points": 1,
+            "seconds": 15
+        },
+        {
+            "type": "true_false",
+            "prompt": "A /24 network has 256 addresses.",
+            "answer": true,
+            "points": 2
+        },
+        {
+            "type": "true_false",
+            "prompt": "The word \"naïve\" has a diaeresis.",
+            "answer": true,
+            "points": 1
+        },
+        {
+            "type": "true_false",
+            "prompt": "HTTP/2 always needs a new TCP connection for each request.",
+            "answer": false,
+            "explanation": "HTTP/2 sends many requests over one connection.",
+            "points": 3,
+            "seconds": 30
+        },
+        {
+            "type": "true_false",
+            "prompt": "Ethernet frames carry MAC addresses.",
+            "answer": true,
+            "points": 1
+        },
+        {
+            "type": "true_false",
+            "prompt": "IPv6 addresses are 32 bits long.",
+            "answer": false,
+            "explanation": "They are 128 bits long.",
+            "points": 1
+        },
+        {
+            "type": "true_false",
+            "prompt": "Water boils at 100 °C at sea level.",
+            "answer": true,
+            "points": 1,
+            "seconds": 10
+        },
+        {
+            "type": "true_false",
+            "prompt": "A byte has 8 bits, almost always.",
+            "answer": true,
+            "points": 1
+        },
+        {
+            "type": "true_false",
+            "prompt": "Port numbers go up to 65,535.",
+            "answer": true,
+            "points": 2,
+            "seconds": 20
+        },
+        {
+            "type": "true_false",
+            "prompt": "DNS works only over TCP.",
+            "answer": false,
+            "points": 1
+        },
+        {
+            "type": "true_false",
+            "prompt": "Línea, niño, and año use the letter ñ.",
+            "answer": false,
+            "explanation": "Línea has no ñ.",
+            "points": 1
+        },
+        {
+            "type": "true_false",
+            "prompt": "The first line of this prompt\nhas a line break after it.",
+            "answer": true,
+            "points": 1
+        },
+        {
+            "type": "true_false",
+            "prompt": "HTTPS encrypts traffic between the browser and the server.",
+            "answer": true,
+            "points": 5,
+            "seconds": 60
+        },
+        {
+            "type": "true_false",
+            "prompt": "A switch and a hub are the same device.",
+            "answer": false,
+            "points": 1
+        },
+        {
+            "type": "identification",
+            "prompt": "Which protocol translates domain names into IP addresses?",
+            "answer": "DNS",
+            "alternatives": ["Domain Name System"],
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "off",
+            "points": 1,
+            "seconds": 20
+        },
+        {
+            "type": "identification",
+            "prompt": "What is the default TCP port for HTTPS?",
+            "answer": "443",
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "off",
+            "points": 3
+        },
+        {
+            "type": "identification",
+            "prompt": "Name the layer that routes packets.",
+            "answer": "Network layer",
+            "alternatives": ["Network", "Layer 3"],
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "medium",
+            "explanation": "Also called layer 3.",
+            "points": 1
+        },
+        {
+            "type": "identification",
+            "prompt": "Write the protocol pair used on most of the internet.",
+            "answer": "TCP/IP",
+            "ignoreCase": true,
+            "ignoreSymbols": true,
+            "typos": "off",
+            "points": 1
+        },
+        {
+            "type": "identification",
+            "prompt": "Type the capital of France, with exact capital letters.",
+            "answer": "Paris",
+            "ignoreCase": false,
+            "ignoreSymbols": false,
+            "typos": "off",
+            "points": 1
+        },
+        {
+            "type": "identification",
+            "prompt": "Which city hosts the Eiffel Tower?",
+            "answer": "Paris",
+            "alternatives": ["Paris, France"],
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "low",
+            "points": 1,
+            "seconds": 15
+        },
+        {
+            "type": "identification",
+            "prompt": "Spell the word for a short program that runs in a browser.",
+            "answer": "JavaScript",
+            "alternatives": ["JS"],
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "high",
+            "points": 2
+        },
+        {
+            "type": "identification",
+            "prompt": "What do you call a café's hot drink made from beans?",
+            "answer": "Café",
+            "alternatives": ["Coffee"],
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "off",
+            "explanation": "\"Café\" with or without the accent counts.",
+            "points": 1
+        },
+        {
+            "type": "identification",
+            "prompt": "Name the shell on most Linux systems.",
+            "answer": "Bash",
+            "alternatives": ["Bourne Again Shell"],
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "low",
+            "points": 1
+        },
+        {
+            "type": "identification",
+            "prompt": "What does \"HTML\" stand for?",
+            "answer": "HyperText Markup Language",
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "high",
+            "points": 4,
+            "seconds": 90
+        },
+        {
+            "type": "identification",
+            "prompt": "Write the chemical symbol for sodium.",
+            "answer": "Na",
+            "ignoreCase": false,
+            "ignoreSymbols": false,
+            "typos": "off",
+            "points": 1,
+            "seconds": 10
+        },
+        {
+            "type": "identification",
+            "prompt": "Which language uses \"println!\" to print?",
+            "answer": "Rust",
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "medium",
+            "points": 1
+        },
+        {
+            "type": "identification",
+            "prompt": "Name the data format with keys, values, and curly brackets.",
+            "answer": "JSON",
+            "alternatives": ["JavaScript Object Notation"],
+            "ignoreCase": true,
+            "ignoreSymbols": true,
+            "typos": "low",
+            "points": 1
+        },
+        {
+            "type": "identification",
+            "prompt": "What is the binary value of decimal 5?",
+            "answer": "101",
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "off",
+            "points": 2
+        },
+        {
+            "type": "identification",
+            "prompt": "Write the name of the planet we live on.",
+            "answer": "Earth",
+            "alternatives": ["The Earth"],
+            "ignoreCase": true,
+            "ignoreSymbols": false,
+            "typos": "medium",
+            "explanation": "Earth, the third planet.",
+            "points": 1,
+            "seconds": 5
+        }
+    ]
+}
