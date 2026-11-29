@@ -1,0 +1,53 @@
+type,prompt,choices,answer,alternatives,explanation,points,seconds,ignore_case,ignore_symbols,typos
+multiple_choice,Which OSI layer routes packets between networks?,Physical|Data link|Network|Transport,Network,,Routers work at the network layer.,2,30,,,
+multiple_choice,Which device forwards frames by MAC address?,Hub|Switch|Router,Switch,,,1,,,,
+multiple_choice,Pick the private IPv4 range.,8.8.8.0/24|192.168.0.0/16,192.168.0.0/16,,,1,15,,,
+multiple_choice,"Which protocol is called ""connectionless""?",TCP|UDP|SCTP|QUIC|DCCP,UDP,,"UDP sends datagrams without a handshake, so it is ""connectionless"".",3,,,,
+multiple_choice,"What does DNS translate, in short?",Names to addresses|Addresses to MACs|Ports to services|Frames to packets,Names to addresses,,,1,,,,
+multiple_choice,Which port does HTTPS use by default?,80|443|8080|22|21|25,443,,,1,10,,,
+multiple_choice,"Café, naïve, and señor are written in which script?",Latin|Cyrillic|Greek,Latin,,They use Latin letters with accents.,1,,,,
+multiple_choice,"Which of these is a 2-byte value, commonly?",char in C|short in C|double in C|pointer on 64-bit,short in C,,,1,,,,
+multiple_choice,"Choose the correct order, from first to last:
+physical, data link, network",Yes|No,Yes,,,2,20,,,
+multiple_choice,Which command shows IP settings on Windows?,ipconfig|ifconfig|ip a|netstat -r,ipconfig,,,1,,,,
+multiple_choice,"A router, a switch, and a hub: which one is the oldest design?",Router|Switch|Hub,Hub,,,1,,,,
+multiple_choice,"Which language is this: ""Bonjour, ça va?""",Spanish|French|Italian|Portuguese,French,,,1,25,,,
+multiple_choice,What is 2 + 2 × 3?,12|8|10|6,8,,,2,,,,
+multiple_choice,"Which status code means ""Not Found""?",200|301|404|500,404,,404 means the server found nothing at that path.,1,,,,
+multiple_choice,Which one is a NoSQL database?,PostgreSQL|SQLite|MongoDB,MongoDB,,,1,60,,,
+multiple_choice,What does CPU stand for?,Central Processing Unit|Computer Personal Unit|Central Program Utility,Central Processing Unit,,,1,,,,
+multiple_choice,Which planet is called the Red Planet?,Venus|Mars|Jupiter|Saturn|Mercury,Mars,,,1,5,,,
+multiple_choice,Which symbol starts a comment in Python?,//|#|--|/*,#,,,1,,,,
+multiple_choice,Pick the prime number.,21|27|29|33,29,,29 has no divisors other than 1 and itself.,4,45,,,
+multiple_choice,Which unit measures electric current?,Volt|Ohm|Ampere|Watt|Joule|Tesla,Ampere,,,100,,,,
+true_false,TCP delivers bytes in the order they were sent.,,true,,Sequence numbers put segments back in order.,1,,,,
+true_false,UDP retransmits lost datagrams automatically.,,false,,,1,15,,,
+true_false,A /24 network has 256 addresses.,,true,,,2,,,,
+true_false,"The word ""naïve"" has a diaeresis.",,true,,,1,,,,
+true_false,HTTP/2 always needs a new TCP connection for each request.,,false,,HTTP/2 sends many requests over one connection.,3,30,,,
+true_false,Ethernet frames carry MAC addresses.,,true,,,1,,,,
+true_false,IPv6 addresses are 32 bits long.,,false,,They are 128 bits long.,1,,,,
+true_false,Water boils at 100 °C at sea level.,,true,,,1,10,,,
+true_false,"A byte has 8 bits, almost always.",,true,,,1,,,,
+true_false,"Port numbers go up to 65,535.",,true,,,2,20,,,
+true_false,DNS works only over TCP.,,false,,,1,,,,
+true_false,"Línea, niño, and año use the letter ñ.",,false,,Línea has no ñ.,1,,,,
+true_false,"The first line of this prompt
+has a line break after it.",,true,,,1,,,,
+true_false,HTTPS encrypts traffic between the browser and the server.,,true,,,5,60,,,
+true_false,A switch and a hub are the same device.,,false,,,1,,,,
+identification,Which protocol translates domain names into IP addresses?,,DNS,Domain Name System,,1,20,true,false,off
+identification,What is the default TCP port for HTTPS?,,443,,,3,,true,false,off
+identification,Name the layer that routes packets.,,Network layer,Network|Layer 3,Also called layer 3.,1,,true,false,medium
+identification,Write the protocol pair used on most of the internet.,,TCP/IP,,,1,,true,true,off
+identification,"Type the capital of France, with exact capital letters.",,Paris,,,1,,false,false,off
+identification,Which city hosts the Eiffel Tower?,,Paris,"Paris, France",,1,15,true,false,low
+identification,Spell the word for a short program that runs in a browser.,,JavaScript,JS,,2,,true,false,high
+identification,What do you call a café's hot drink made from beans?,,Café,Coffee,"""Café"" with or without the accent counts.",1,,true,false,off
+identification,Name the shell on most Linux systems.,,Bash,Bourne Again Shell,,1,,true,false,low
+identification,"What does ""HTML"" stand for?",,HyperText Markup Language,,,4,90,true,false,high
+identification,Write the chemical symbol for sodium.,,Na,,,1,10,false,false,off
+identification,"Which language uses ""println!"" to print?",,Rust,,,1,,true,false,medium
+identification,"Name the data format with keys, values, and curly brackets.",,JSON,JavaScript Object Notation,,1,,true,true,low
+identification,What is the binary value of decimal 5?,,101,,,2,,true,false,off
+identification,Write the name of the planet we live on.,,Earth,The Earth,"Earth, the third planet.",1,5,true,false,medium
