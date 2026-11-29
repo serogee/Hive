@@ -1,0 +1,51 @@
+answer,type,question,given,case,expected correct,scored correct,expected points,scored points,expected bonus tenths,scored bonus tenths,result
+1,multiple_choice,mc-network,choice c1,the correct choice,true,true,2,2,0,0,ok
+2,multiple_choice,mc-network,choice c2,a wrong choice,false,false,0,0,0,0,ok
+3,multiple_choice,mc-network,choice c3,another wrong choice,false,false,0,0,0,0,ok
+4,multiple_choice,mc-network,choice c9,a choice that does not exist,false,false,0,0,0,0,ok
+5,multiple_choice,mc-network,"""Network""",the correct choice typed,true,true,2,2,0,0,ok
+6,multiple_choice,mc-network,"""network""",typed without capital letters,true,true,2,2,0,0,ok
+7,multiple_choice,mc-network,"""  Network. """,typed with spaces and a period,true,true,2,2,0,0,ok
+8,multiple_choice,mc-network,"""Transport""",a wrong choice typed,false,false,0,0,0,0,ok
+9,multiple_choice,mc-network,true,a true or false answer to a choice question,false,false,0,0,0,0,ok
+10,multiple_choice,mc-network,"""""",an empty answer,false,false,0,0,0,0,ok
+11,multiple_choice,mc-network,"""Netwrk""","a typo, which choice questions never allow",false,false,0,0,0,0,ok
+12,multiple_choice,mc-unit,"""angstrom""",typed without accents,true,true,1,1,0,0,ok
+13,multiple_choice,mc-unit,choice a2,a wrong choice,false,false,0,0,0,0,ok
+14,multiple_choice,mc-unit,choice a1,the correct choice,true,true,1,1,0,0,ok
+15,multiple_choice,mc-network,choice c1,correct at once: 50% bonus,true,true,2,2,10,10,ok
+16,multiple_choice,mc-network,choice c1,correct at half time: 25% bonus,true,true,2,2,5,5,ok
+17,multiple_choice,mc-network,choice c2,wrong and fast: no bonus,false,false,0,0,0,0,ok
+18,true_false,tf-order,true,true is correct,true,true,1,1,0,0,ok
+19,true_false,tf-order,false,false is wrong,false,false,0,0,0,0,ok
+20,true_false,tf-order,"""true""",true typed,true,true,1,1,0,0,ok
+21,true_false,tf-order,"""T""",T typed,true,true,1,1,0,0,ok
+22,true_false,tf-order,"""False""",false typed,false,false,0,0,0,0,ok
+23,true_false,tf-order,"""yes""",a word that is not true or false,false,false,0,0,0,0,ok
+24,true_false,tf-order,choice c1,a choice answer to a true or false question,false,false,0,0,0,0,ok
+25,true_false,tf-order,"""TRUE.""",true typed in capitals with a period,true,true,1,1,0,0,ok
+26,true_false,tf-udp,false,false is correct,true,true,3,3,0,0,ok
+27,true_false,tf-udp,true,true is wrong,false,false,0,0,0,0,ok
+28,true_false,tf-udp,"""false""",false typed,true,true,3,3,0,0,ok
+29,true_false,tf-udp,"""f""",f typed,true,true,3,3,0,0,ok
+30,true_false,tf-udp,"""""",an empty answer,false,false,0,0,0,0,ok
+31,true_false,tf-udp,false,correct with 15 of 20 s left,true,true,3,3,11,11,ok
+32,true_false,tf-udp,false,correct after the time limit: no bonus,true,true,3,3,0,0,ok
+33,true_false,tf-udp,true,wrong and fast: no bonus,false,false,0,0,0,0,ok
+34,identification,id-dns,"""DNS""",the answer,true,true,1,1,0,0,ok
+35,identification,id-dns,"""dns""",without capital letters,true,true,1,1,0,0,ok
+36,identification,id-dns,"""Domain Name System""",an accepted alternative,true,true,1,1,0,0,ok
+37,identification,id-dns,"""domain name system.""",an alternative with a period,true,true,1,1,0,0,ok
+38,identification,id-dns,"""DSN""",a typo when typos are off,false,false,0,0,0,0,ok
+39,identification,id-paris,"""Paris""",exact capital letters,true,true,1,1,0,0,ok
+40,identification,id-paris,"""paris""",a wrong capital letter when capital letters count,false,false,0,0,0,0,ok
+41,identification,id-tcpip,"""TCPIP""",without the symbol when symbols are ignored,true,true,1,1,0,0,ok
+42,identification,id-tcpip,"""tcp ip""",a space for the symbol,true,true,1,1,0,0,ok
+43,identification,id-tcpip,"""TCP-IP""",another symbol,true,true,1,1,0,0,ok
+44,identification,id-js,"""Javascrpt""","one typo, high tolerance",true,true,2,2,0,0,ok
+45,identification,id-js,"""Java""",too many letters missing,false,false,0,0,0,0,ok
+46,identification,id-bash,"""Bsah""","a typo in a 4-letter answer, low tolerance allows none",false,false,0,0,0,0,ok
+47,identification,id-layer,"""Netwrok layr""","two typos, medium tolerance for 13 characters",true,true,1,1,0,0,ok
+48,identification,id-port,"""444""",a typo never changes a number,false,false,0,0,0,0,ok
+49,identification,id-cafe,"""Cafe""",without the accent,true,true,1,1,0,0,ok
+50,identification,id-earth,"""Eatrh""","two letters swapped, one typo",true,true,1,1,0,0,ok
