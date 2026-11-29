@@ -77,7 +77,7 @@ fun HiveButton(
     }
 }
 
-/** A button whose only content is an icon. */
+/** A button whose only content is an icon. [onSolid] is for a button on a raised card. */
 @Composable
 fun HiveIconButton(
     icon: ImageVector,
@@ -85,8 +85,9 @@ fun HiveIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     style: HiveButtonStyle = HiveButtonStyle.SECONDARY,
+    onSolid: Boolean = false,
 ) {
-    ButtonFrame(onClick, modifier, style) {
+    ButtonFrame(onClick, modifier, style, onSolid = onSolid) {
         Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(22.dp))
     }
 }
