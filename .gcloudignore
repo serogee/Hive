@@ -1,6 +1,7 @@
 # Files that gcloud builds submit does not upload. The Docker build reads only the rest.
 #!include:.gitignore
 .git
+.github/
 .gitignore
 .gcloudignore
 client/
