@@ -43,6 +43,8 @@ data class RoomRecord(
     val timeTiebreak: Boolean = false,
     val shuffleQuestions: Boolean = false,
     val shuffleChoices: Boolean = false,
+    /** The most Players that can be in the room at one time, or null for no limit. */
+    val maxPlayers: Int? = null,
 ) {
     val progress: Progress get() = Progress(status, questionIndex, questionOpen, questionOpenedAt)
 
@@ -69,6 +71,7 @@ data class RoomRecord(
         timeTiebreak = timeTiebreak,
         shuffleQuestions = shuffleQuestions,
         shuffleChoices = shuffleChoices,
+        maxPlayers = maxPlayers,
         createdAt = createdAt,
     )
 

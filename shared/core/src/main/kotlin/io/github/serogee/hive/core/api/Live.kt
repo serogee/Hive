@@ -118,6 +118,10 @@ sealed interface HostCommand {
         val shuffleQuestions: Boolean? = null,
         /** Null keeps the current setting. */
         val shuffleChoices: Boolean? = null,
+        /** A new Player limit, from 2 to 500. Null keeps the current limit. */
+        val maxPlayers: Int? = null,
+        /** Removes the Player limit. A Host app without this setting never sends it, so the limit stays. */
+        val clearMaxPlayers: Boolean = false,
     ) : HostCommand
 
     /** Ends the room for everyone. Accepted answers are kept. */

@@ -29,6 +29,8 @@ data class CreateRoomRequest(
     val shuffleQuestions: Boolean = false,
     /** Shows the choices of multiple-choice questions in a different order to each Player. */
     val shuffleChoices: Boolean = false,
+    /** The most Players that can be in the session at one time, from 2 to 500. Null for no limit. */
+    val maxPlayers: Int? = null,
 )
 
 /** What anyone with the room code may see before joining. It contains no answers. */
@@ -48,6 +50,8 @@ data class RoomSummary(
     val timeTiebreak: Boolean = false,
     val shuffleQuestions: Boolean = false,
     val shuffleChoices: Boolean = false,
+    /** The most Players that can be in the session at one time. Null for no limit. */
+    val maxPlayers: Int? = null,
     /** False when the room server cannot verify accounts, such as a room hosted on a phone. */
     val acceptsAccounts: Boolean = true,
     /** Epoch milliseconds when the Host created the room. Null from servers that do not say. */

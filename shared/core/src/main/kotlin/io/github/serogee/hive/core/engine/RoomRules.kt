@@ -21,6 +21,15 @@ object DisplayNames {
     }
 }
 
+/** How many Players a Host can allow in one session. */
+object PlayerLimit {
+    const val MIN = 2
+    const val MAX = 500
+
+    /** The message when the session has [limit] Players. Hive 0.1.3 shows it as it is. */
+    fun fullMessage(limit: Int) = "This session is full ($limit Players). Ask the Host to raise the limit."
+}
+
 object RoomCodes {
     const val LENGTH = 6
 

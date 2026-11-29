@@ -29,6 +29,7 @@ import io.github.serogee.hive.core.engine.DisplayNames
 import io.github.serogee.hive.core.engine.GradedAnswer
 import io.github.serogee.hive.core.engine.Grading
 import io.github.serogee.hive.core.engine.Leaderboard
+import io.github.serogee.hive.core.engine.PlayerLimit
 import io.github.serogee.hive.core.engine.Progress
 import io.github.serogee.hive.core.engine.RankedPlayer
 import io.github.serogee.hive.core.engine.RoomProgression
@@ -207,6 +208,7 @@ class RoomService(
         if ((request.deadlineAt ?: Long.MAX_VALUE) <= now) {
             throw HiveException(ErrorCode.INVALID_REQUEST, "The quiz deadline has already passed.")
         }
+        request.maxPlayers?.let(::checkPlayerLimit)
         val token = Tokens.newToken()
 
         return createLock.withLock {
@@ -231,6 +233,7 @@ class RoomService(
                 timeTiebreak = request.timeTiebreak ?: (request.mode == RoomMode.DISCUSSION),
                 shuffleQuestions = request.shuffleQuestions,
                 shuffleChoices = request.shuffleChoices,
+                maxPlayers = request.maxPlayers,
             )
             val host = ParticipantRecord(
                 id = ParticipantId(UUID.randomUUID().toString()),
@@ -333,8 +336,14 @@ class RoomService(
             }
 
             val token = Tokens.newToken()
+            // An account that was in the room before comes back below, even when the room is full.
+            val returning = accountId?.let { store.findParticipantByAccount(roomId, it) }
+            val limit = room.maxPlayers
+            if (returning == null && limit != null && activePlayers(roomId) >= limit) {
+                throw HiveException(ErrorCode.FORBIDDEN, PlayerLimit.fullMessage(limit))
+            }
             if (accountId != null) {
-                val existing = store.findParticipantByAccount(roomId, accountId)
+                val existing = returning
                 if (existing == null || existing.role == RoomRole.PLAYER) {
                     leaveOtherRooms(accountId, roomId, request.leaveOtherRoom, now, heldLocks)
                 }
@@ -475,6 +484,19 @@ class RoomService(
                 "A time limit is between ${QuestionDraft.MIN_DURATION_SECONDS} and ${QuestionDraft.MAX_DURATION_SECONDS} seconds.",
             )
         }
+        val newLimit = command.maxPlayers
+        val maxPlayers = when {
+            command.clearMaxPlayers -> null
+            newLimit != null -> {
+                checkPlayerLimit(newLimit)
+                val players = activePlayers(room.id)
+                if (newLimit < players) {
+                    throw HiveException(ErrorCode.INVALID_REQUEST, "$players Players are already in the session. Set a limit of at least $players.")
+                }
+                newLimit
+            }
+            else -> room.maxPlayers
+        }
         val stack = if (seconds == null) {
             room.stack
         } else {
@@ -490,6 +512,7 @@ class RoomService(
             timeTiebreak = command.timeTiebreak,
             shuffleQuestions = command.shuffleQuestions ?: room.shuffleQuestions,
             shuffleChoices = command.shuffleChoices ?: room.shuffleChoices,
+            maxPlayers = maxPlayers,
             revision = room.revision + 1,
         )
         store.updateSettings(updated)
@@ -818,6 +841,16 @@ class RoomService(
         val shown = question.toPlayerQuestion(number)
         if (!shuffleChoices || you.role != RoomRole.PLAYER || shown !is PlayerQuestion.MultipleChoice) return shown
         return shown.copy(choices = SessionOrder.shuffle(shown.choices, SessionOrder.seed(id.value, you.id.value, question.id.value)))
+    }
+
+    /** Players who are in the room now. The Host never counts. */
+    private suspend fun activePlayers(roomId: RoomId): Int =
+        store.participants(roomId).count { it.role == RoomRole.PLAYER && it.leftAt == null }
+
+    private fun checkPlayerLimit(limit: Int) {
+        if (limit !in PlayerLimit.MIN..PlayerLimit.MAX) {
+            throw HiveException(ErrorCode.INVALID_REQUEST, "A Player limit is between ${PlayerLimit.MIN} and ${PlayerLimit.MAX}.")
+        }
     }
 
     private fun validate(question: Question, answer: Answer) {

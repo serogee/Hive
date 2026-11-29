@@ -71,7 +71,7 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
     override suspend fun updateSettings(room: RoomRecord) = db.write { connection ->
         connection.prepareStatement(
             "UPDATE rooms SET title = ?, admission = ?, stack_json = ?, deadline_at = ?, reveal_policy = ?, speed_scoring = ?, " +
-                "time_tiebreak = ?, shuffle_questions = ?, shuffle_choices = ?, revision = ? WHERE id = ?",
+                "time_tiebreak = ?, shuffle_questions = ?, shuffle_choices = ?, max_players = ?, revision = ? WHERE id = ?",
         ).use {
             it.setString(1, room.title)
             it.setString(2, room.admission.name)
@@ -82,8 +82,9 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
             it.setInt(7, if (room.timeTiebreak) 1 else 0)
             it.setInt(8, if (room.shuffleQuestions) 1 else 0)
             it.setInt(9, if (room.shuffleChoices) 1 else 0)
-            it.setLong(10, room.revision)
-            it.setString(11, room.id.value)
+            if (room.maxPlayers != null) it.setInt(10, room.maxPlayers!!) else it.setNull(10, Types.INTEGER)
+            it.setLong(11, room.revision)
+            it.setString(12, room.id.value)
             it.executeUpdate()
         }
         Unit
@@ -226,8 +227,8 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
                 """
                 INSERT INTO rooms (id, code, title, host_name, host_account_id, mode, admission, status,
                     stack_json, created_at, deadline_at, revision, reveal_policy, question_index, question_open,
-                    question_opened_at, speed_scoring, time_tiebreak, shuffle_questions, shuffle_choices)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    question_opened_at, speed_scoring, time_tiebreak, shuffle_questions, shuffle_choices, max_players)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).use {
                 it.setString(1, room.id.value)
@@ -250,6 +251,7 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
                 it.setInt(18, if (room.timeTiebreak) 1 else 0)
                 it.setInt(19, if (room.shuffleQuestions) 1 else 0)
                 it.setInt(20, if (room.shuffleChoices) 1 else 0)
+                if (room.maxPlayers != null) it.setInt(21, room.maxPlayers!!) else it.setNull(21, Types.INTEGER)
                 it.executeUpdate()
             }
         }
@@ -361,6 +363,7 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
             timeTiebreak = getInt("time_tiebreak") == 1,
             shuffleQuestions = getInt("shuffle_questions") == 1,
             shuffleChoices = getInt("shuffle_choices") == 1,
+            maxPlayers = getInt("max_players").takeUnless { wasNull() },
         )
 
         private fun ResultSet.toParticipant() = ParticipantRecord(
