@@ -9,6 +9,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +24,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -123,6 +126,7 @@ fun AnswerTile(
     }
     val selected = state == AnswerTileState.SELECTED
     val scheme = MaterialTheme.colorScheme
+    val containerColor = tone?.background ?: if (selected) scheme.primaryContainer else scheme.surface
     var truncated by remember(text, maxLines) { mutableStateOf(false) }
     val showPeek = truncated && onPeekChange != null
 
@@ -136,7 +140,7 @@ fun AnswerTile(
                 onClick = onClick,
             ),
         shape = MaterialTheme.shapes.medium,
-        color = tone?.background ?: if (selected) scheme.primaryContainer else scheme.surface,
+        color = containerColor,
         contentColor = tone?.text ?: if (selected) scheme.onPrimaryContainer else scheme.onSurface,
         border = BorderStroke(2.dp, tone?.border ?: if (selected) MaterialTheme.hiveColors.border else scheme.outline),
     ) {
@@ -147,9 +151,14 @@ fun AnswerTile(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(SideWidth), contentAlignment = Alignment.CenterStart) {
-                if (tone != null && showPeek) {
-                    VerdictBadge(right = state == AnswerTileState.RIGHT, size = 34.dp, tone = tone)
-                } else {
+                PeekBadgeOverlay(
+                    showPeek = showPeek,
+                    letter = letter,
+                    text = text,
+                    containerColor = containerColor,
+                    highlighted = selected || tone != null,
+                    onPeekChange = onPeekChange,
+                ) {
                     HexBadge(
                         text = letter,
                         size = 34.dp,
@@ -176,24 +185,15 @@ fun AnswerTile(
                 onTextLayout = { truncated = it.hasVisualOverflow },
             )
             Box(Modifier.width(SideWidth), contentAlignment = Alignment.CenterEnd) {
-                when {
-                    showPeek -> HoldPeekIcon(
-                        letter = letter,
-                        text = text,
-                        tint = tone?.text ?: if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                        onPeekChange = onPeekChange,
-                        hitSize = SideWidth,
-                    )
-                    tone != null -> VerdictBadge(right = state == AnswerTileState.RIGHT, tone = tone)
-                }
+                if (tone != null) VerdictBadge(right = state == AnswerTileState.RIGHT, tone = tone)
             }
         }
     }
 }
 
 /**
- * Two-column choice tile: hex badge centered above clamped answer text, with a borderless
- * top-right expand arrow icon shown only when [text] is truncated.
+ * Two-column choice tile: hex badge centered above clamped answer text, with a contrasting expand
+ * arrow overlay on the badge corner shown only when [text] is truncated.
  */
 @Composable
 fun VerticalChoiceTile(
@@ -212,7 +212,9 @@ fun VerticalChoiceTile(
     }
     val selected = state == AnswerTileState.SELECTED
     val scheme = MaterialTheme.colorScheme
+    val containerColor = tone?.background ?: if (selected) scheme.primaryContainer else scheme.surface
     var truncated by remember(text) { mutableStateOf(false) }
+    val showPeek = truncated && onPeekChange != null
 
     Surface(
         modifier = modifier
@@ -224,7 +226,7 @@ fun VerticalChoiceTile(
                 onClick = onClick,
             ),
         shape = MaterialTheme.shapes.medium,
-        color = tone?.background ?: if (selected) scheme.primaryContainer else scheme.surface,
+        color = containerColor,
         contentColor = tone?.text ?: if (selected) scheme.onPrimaryContainer else scheme.onSurface,
         border = BorderStroke(2.dp, tone?.border ?: if (selected) MaterialTheme.hiveColors.border else scheme.outline),
     ) {
@@ -241,15 +243,24 @@ fun VerticalChoiceTile(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             ) {
-                if (tone != null) {
-                    VerdictBadge(right = state == AnswerTileState.RIGHT, size = 28.dp, tone = tone)
-                } else {
-                    HexBadge(
-                        text = letter,
-                        size = 28.dp,
-                        color = if (selected) Honey else scheme.background,
-                        contentColor = if (selected) Graphite else scheme.onBackground,
-                    )
+                PeekBadgeOverlay(
+                    showPeek = showPeek,
+                    letter = letter,
+                    text = text,
+                    containerColor = containerColor,
+                    highlighted = selected || tone != null,
+                    onPeekChange = onPeekChange,
+                ) {
+                    if (tone != null) {
+                        VerdictBadge(right = state == AnswerTileState.RIGHT, size = 28.dp, tone = tone)
+                    } else {
+                        HexBadge(
+                            text = letter,
+                            size = 28.dp,
+                            color = if (selected) Honey else scheme.background,
+                            contentColor = if (selected) Graphite else scheme.onBackground,
+                        )
+                    }
                 }
                 Text(
                     text = text,
@@ -260,36 +271,29 @@ fun VerticalChoiceTile(
                     onTextLayout = { truncated = it.hasVisualOverflow },
                 )
             }
-            if (truncated && onPeekChange != null) {
-                HoldPeekIcon(
-                    letter = letter,
-                    text = text,
-                    tint = tone?.text ?: if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                    onPeekChange = onPeekChange,
-                    hitSize = 40.dp,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                )
-            }
         }
     }
 }
 
 /**
- * Borderless expand arrow icon that pops up the option's full text only while held down, and hides
- * smoothly as soon as the user lifts their finger.
+ * Wraps a choice badge without changing its layout position, overlaying a contrasting expand arrow
+ * ringed with [containerColor] when [showPeek] is true and opening [OptionPeekOverlay] on press.
  */
 @Composable
-private fun HoldPeekIcon(
+private fun PeekBadgeOverlay(
+    showPeek: Boolean,
     letter: String,
     text: String,
-    tint: Color,
-    onPeekChange: (PeekOption?) -> Unit,
-    modifier: Modifier = Modifier,
-    hitSize: Dp = 36.dp,
+    containerColor: Color,
+    highlighted: Boolean,
+    onPeekChange: ((PeekOption?) -> Unit)?,
+    badge: @Composable () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .size(hitSize)
+    val scheme = MaterialTheme.colorScheme
+    val overlayBg = if (highlighted) scheme.onSurface else Honey
+    val overlayFg = if (highlighted) scheme.surface else Graphite
+    val peekModifier = if (showPeek && onPeekChange != null) {
+        Modifier
             .semantics { contentDescription = "Hold to view full option" }
             .pointerInput(letter, text) {
                 awaitEachGesture {
@@ -307,15 +311,35 @@ private fun HoldPeekIcon(
                         onPeekChange(null)
                     }
                 }
-            },
+            }
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = peekModifier,
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Outlined.OpenInFull,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(15.dp),
-        )
+        badge()
+        if (showPeek) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 3.dp, y = 3.dp)
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(overlayBg)
+                    .border(2.dp, containerColor, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.OpenInFull,
+                    contentDescription = null,
+                    tint = overlayFg,
+                    modifier = Modifier.size(9.dp),
+                )
+            }
+        }
     }
 }
 
@@ -418,26 +442,23 @@ fun OptionPeekOverlay(
             ) {
                 Column(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        HexBadge(
-                            text = content.letter,
-                            size = 30.dp,
-                            color = Honey,
-                            contentColor = Graphite,
-                        )
-                        Caption("Full option", color = MaterialTheme.colorScheme.primary)
-                    }
+                    HexBadge(
+                        text = content.letter,
+                        size = 34.dp,
+                        color = Honey,
+                        contentColor = Graphite,
+                    )
                     Text(
                         text = content.text,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
