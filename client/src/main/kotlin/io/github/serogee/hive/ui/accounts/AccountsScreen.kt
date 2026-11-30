@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
@@ -56,6 +58,7 @@ import io.github.serogee.hive.core.engine.DisplayNames
 import io.github.serogee.hive.core.model.RoomRole
 import io.github.serogee.hive.core.model.RoomStatus
 import io.github.serogee.hive.core.review.ReviewMode
+import io.github.serogee.hive.data.auth.SignInProvider
 import io.github.serogee.hive.data.auth.UserSession
 import io.github.serogee.hive.data.history.ActivityStats
 import io.github.serogee.hive.data.history.QuizPlace
@@ -63,9 +66,10 @@ import io.github.serogee.hive.data.history.QuizResult
 import io.github.serogee.hive.data.review.FinishedReview
 import io.github.serogee.hive.data.sync.SignOutSummary
 import io.github.serogee.hive.ui.common.Caption
+import io.github.serogee.hive.ui.common.CutoutBadgeOverlay
 import io.github.serogee.hive.ui.common.ErrorText
 import io.github.serogee.hive.ui.common.GoogleSignIn
-import io.github.serogee.hive.ui.common.HexBadge
+import io.github.serogee.hive.ui.common.HexBeeAvatar
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
 import io.github.serogee.hive.ui.common.HiveDialog
@@ -80,7 +84,6 @@ import io.github.serogee.hive.ui.common.SleekCard
 import io.github.serogee.hive.ui.common.TagPill
 import io.github.serogee.hive.ui.common.userMessage
 import io.github.serogee.hive.ui.common.watchOnline
-import io.github.serogee.hive.ui.theme.Graphite
 import io.github.serogee.hive.ui.theme.HexagonShape
 import io.github.serogee.hive.ui.theme.HEXAGON_RATIO
 import io.github.serogee.hive.ui.theme.Honey
@@ -105,6 +108,10 @@ data class AccountsUiState(
     val signInError: String? = null,
     /** Set while the sign-out question is open. */
     val signOut: SignOutSummary? = null,
+    val unsyncingOnly: Boolean = false,
+    val unsyncOnlyError: String? = null,
+    /** Set after the account was unsynced without deletion, until the user closes the message. */
+    val accountUnsynced: Boolean = false,
     val unsyncing: Boolean = false,
     val unsyncError: String? = null,
     /** Set after the account was deleted, until the user closes the message. */
@@ -162,7 +169,26 @@ class AccountsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun closeNameNote() = _state.update { it.copy(nameNote = null) }
 
+    fun closeUnsyncedMessage() = _state.update { it.copy(accountUnsynced = false) }
+
+    fun clearUnsyncOnlyError() = _state.update { it.copy(unsyncOnlyError = null) }
+
     fun closeDeletedMessage() = _state.update { it.copy(accountDeleted = false) }
+
+    /**
+     * Removes synced stacks and history from the server and signs out without deleting the account.
+     * This phone keeps its stacks, history, display name, and bee.
+     */
+    fun unsyncAccountOnly(done: () -> Unit) = viewModelScope.launch {
+        _state.update { it.copy(unsyncingOnly = true, unsyncOnlyError = null) }
+        try {
+            container.unsyncAccountWithoutDeleting()
+            _state.update { it.copy(unsyncingOnly = false, accountUnsynced = true) }
+            done()
+        } catch (e: Exception) {
+            _state.update { it.copy(unsyncingOnly = false, unsyncOnlyError = "Nothing was unsynced. ${e.userMessage()}") }
+        }
+    }
 
     /**
      * Deletes the account and everything the server keeps about it, then signs out. This phone keeps its
@@ -189,12 +215,14 @@ fun AccountsScreen(
     onOpenReview: (attemptId: String) -> Unit,
     onOpenRoom: (roomId: String) -> Unit = {},
     onOpenSettings: () -> Unit,
+    onCustomizeBee: () -> Unit = {},
 ) {
     val container = LocalAppContainer.current
     val viewModel = viewModel { AccountsViewModel(container) }
     val session by viewModel.session.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val preferredName by viewModel.preferredName.collectAsStateWithLifecycle()
+    val currentAvatar by container.currentAvatar.collectAsStateWithLifecycle()
     val stacks by container.stackList.collectAsStateWithLifecycle()
     val hostedRooms by container.hostedRooms.collectAsStateWithLifecycle()
     val finishedReviews by container.finishedReviews.collectAsStateWithLifecycle()
@@ -208,11 +236,13 @@ fun AccountsScreen(
     val accountDisplayName = signedInAs?.let { account -> accountName?.takeIf { it.accountId == account.id.value }?.name ?: account.displayName }
     val displayName = accountDisplayName ?: preferredName?.takeIf { it.isNotBlank() } ?: "Guest"
     val editNameLabel = if (session == null) "Edit name" else "Edit display name"
+    val unsyncOnlyLabel = if (session?.provider == SignInProvider.GOOGLE) "Unsync Google account" else "Unsync account"
 
     var tab by rememberSaveable { mutableStateOf(AccountTab.ACTIVITY) }
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     var showAllHistory by rememberSaveable { mutableStateOf(false) }
     var showEditName by rememberSaveable { mutableStateOf(false) }
+    var showUnsyncOnly by rememberSaveable { mutableStateOf(false) }
     var showUnsync by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(session != null) { if (signInRequested && session != null) onSignedIn() }
@@ -221,8 +251,16 @@ fun AccountsScreen(
         title = displayName,
         subtitle = session?.provider?.label ?: "Guest",
         leading = {
-            HexBadge(size = 48.dp, color = Honey) {
-                Text(displayName.take(1).uppercase(), color = Graphite, style = MaterialTheme.typography.headlineSmall)
+            CutoutBadgeOverlay(
+                containerColor = MaterialTheme.colorScheme.background,
+                icon = Icons.Outlined.Edit,
+                modifier = Modifier.clickable(onClickLabel = "Customize bee", onClick = onCustomizeBee),
+            ) {
+                HexBeeAvatar(
+                    avatar = currentAvatar,
+                    size = 48.dp,
+                    contentDescription = "$displayName's bee avatar",
+                )
             }
         },
         action = { HiveIconButton(Icons.Outlined.Settings, "Settings", onOpenSettings) },
@@ -353,7 +391,13 @@ fun AccountsScreen(
 
         Caption("Your account")
         if (session == null) {
-            SleekCard { AccountRow(Icons.Outlined.Edit, editNameLabel) { showEditName = true } }
+            SleekCard {
+                Column {
+                    AccountRow(Icons.Outlined.Palette, "Customize bee", onClick = onCustomizeBee)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    AccountRow(Icons.Outlined.Edit, editNameLabel) { showEditName = true }
+                }
+            }
             SleekCard {
                 Caption("Sign in")
                 SignInOptions(state, viewModel.demoAvailable, viewModel::signInWithDemo)
@@ -361,16 +405,23 @@ fun AccountsScreen(
         } else {
             SleekCard {
                 Column {
+                    AccountRow(Icons.Outlined.Palette, "Customize bee", onClick = onCustomizeBee)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     AccountRow(Icons.Outlined.Edit, editNameLabel) { showEditName = true }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     AccountRow(Icons.AutoMirrored.Outlined.Logout, "Sign out", onClick = viewModel::startSignOut)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    AccountRow(Icons.Outlined.CloudOff, unsyncOnlyLabel) {
+                        viewModel.clearUnsyncOnlyError()
+                        showUnsyncOnly = true
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     AccountRow(Icons.Outlined.DeleteOutline, "Unsync and delete account", MaterialTheme.colorScheme.error) { showUnsync = true }
                 }
             }
             Text(
-                "Unsync and delete account deletes your account, and removes your synced stacks, history, and online sessions from " +
-                    "the server. This phone keeps everything it has.",
+                "$unsyncOnlyLabel removes synced stacks and history from the server and signs out, while keeping your account, " +
+                    "saved bee, and everything on this phone. Unsync and delete account deletes your account and server data.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -417,6 +468,35 @@ fun AccountsScreen(
             onConfirm = viewModel::closeNameNote,
             dismissText = "Close",
             onDismiss = viewModel::closeNameNote,
+        )
+    }
+
+    if (showUnsyncOnly) {
+        HiveDialog(
+            title = "$unsyncOnlyLabel?",
+            confirmText = if (state.unsyncingOnly) "Unsyncing" else "Unsync",
+            onConfirm = { if (!state.unsyncingOnly) viewModel.unsyncAccountOnly { showUnsyncOnly = false } },
+            dismissText = "Cancel",
+            onDismiss = { if (!state.unsyncingOnly) showUnsyncOnly = false },
+        ) {
+            Text(
+                "Your synced stacks and history are removed from the server and this phone signs out. " +
+                    "Your account, display name, and saved bee stay available if you sign back in later. " +
+                    "This phone keeps all of its local stacks, history, name, and bee.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            ErrorText(state.unsyncOnlyError)
+        }
+    }
+
+    if (state.accountUnsynced) {
+        HiveDialog(
+            title = "Account unsynced",
+            message = "Synced stacks and history were removed from the server and you are signed out. Your account stays active, and everything on this phone is still here.",
+            confirmText = "OK",
+            onConfirm = viewModel::closeUnsyncedMessage,
+            dismissText = "Close",
+            onDismiss = viewModel::closeUnsyncedMessage,
         )
     }
 

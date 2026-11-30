@@ -2,6 +2,7 @@ package io.github.serogee.hive.ui.rooms
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import io.github.serogee.hive.core.api.PlayerQuestion
 import io.github.serogee.hive.core.api.RoomState
 import io.github.serogee.hive.core.api.RoomSummary
 import io.github.serogee.hive.core.model.Answer
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.RoomId
 import io.github.serogee.hive.core.model.RoomMode
 import io.github.serogee.hive.core.model.RoomRole
@@ -45,6 +47,7 @@ import io.github.serogee.hive.core.model.RoomStatus
 import io.github.serogee.hive.ui.common.AnswerInput
 import io.github.serogee.hive.ui.common.ErrorText
 import io.github.serogee.hive.ui.common.HeroCard
+import io.github.serogee.hive.ui.common.HexBeeAvatar
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
 import io.github.serogee.hive.ui.common.HiveDialog
@@ -432,15 +435,27 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
         }
     } else {
         SleekCard {
-            Text(
-                "You joined as ${room.you.displayName}",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                "Waiting for ${room.room.hostName} to start the quiz...",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HexBeeAvatar(
+                    avatar = room.you.avatar ?: BeeAvatar.fromName(room.you.displayName),
+                    size = 42.dp,
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "You joined as ${room.you.displayName}",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        "Waiting for ${room.room.hostName} to start the quiz...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             room.room.orderSummary()?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -485,6 +500,10 @@ private fun LobbyContent(room: RoomState, isHost: Boolean, busy: Boolean, onStar
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                HexBeeAvatar(
+                    avatar = participant.avatar ?: BeeAvatar.fromName(participant.displayName),
+                    size = 36.dp,
+                )
                 Text(
                     participant.displayName + you,
                     style = MaterialTheme.typography.bodyLarge,

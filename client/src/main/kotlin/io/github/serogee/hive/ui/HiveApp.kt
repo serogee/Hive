@@ -63,6 +63,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.compose.material3.MaterialTheme
 import io.github.serogee.hive.ui.accounts.AccountsScreen
+import io.github.serogee.hive.ui.accounts.BeeEditorScreen
 import io.github.serogee.hive.ui.accounts.SettingsScreen
 import io.github.serogee.hive.ui.common.Crumb
 import io.github.serogee.hive.core.model.StackId
@@ -114,6 +115,10 @@ object SignInRoute
 /** Settings, from the gear button in Account. */
 @Serializable
 object SettingsRoute
+
+/** Customizable bee avatar editor, opened from onboarding or Account. */
+@Serializable
+data class BeeEditorRoute(val fromOnboarding: Boolean = false)
 
 /** [hostAddress] is the Host phone's address for a room hosted on a phone. */
 @Serializable
@@ -246,6 +251,9 @@ fun HiveApp(pendingJoin: JoinLink? = null, onJoinHandled: () -> Unit = {}) {
                         navController.navigate(HomeRoute) {
                             popUpTo<WelcomeRoute> { inclusive = true }
                         }
+                    },
+                    onCustomizeBee = {
+                        navController.navigate(BeeEditorRoute(fromOnboarding = true))
                     },
                 )
             }
@@ -380,6 +388,23 @@ fun HiveApp(pendingJoin: JoinLink? = null, onJoinHandled: () -> Unit = {}) {
                     onOpenReview = { navController.navigate(ReviewRoute(it)) },
                     onOpenRoom = { navController.navigate(LobbyRoute(it)) },
                     onOpenSettings = { navController.navigate(SettingsRoute) },
+                    onCustomizeBee = { navController.navigate(BeeEditorRoute()) },
+                )
+            }
+            composable<BeeEditorRoute> { entry ->
+                val route = entry.toRoute<BeeEditorRoute>()
+                BeeEditorScreen(
+                    fromOnboarding = route.fromOnboarding,
+                    onBack = { navController.popBackStack() },
+                    onSaved = {
+                        if (route.fromOnboarding) {
+                            navController.navigate(HomeRoute) {
+                                popUpTo<WelcomeRoute> { inclusive = true }
+                            }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    },
                 )
             }
             composable<SettingsRoute> {
@@ -392,6 +417,7 @@ fun HiveApp(pendingJoin: JoinLink? = null, onJoinHandled: () -> Unit = {}) {
                     onOpenReview = { navController.navigate(ReviewRoute(it)) },
                     onOpenRoom = { navController.navigate(LobbyRoute(it)) },
                     onOpenSettings = { navController.navigate(SettingsRoute) },
+                    onCustomizeBee = { navController.navigate(BeeEditorRoute()) },
                 )
             }
             composable<SessionEntryRoute> { entry ->

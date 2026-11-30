@@ -13,8 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.serogee.hive.core.api.RoomResults
 import io.github.serogee.hive.core.engine.SpeedBonus
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.ui.common.HeroCard
 import io.github.serogee.hive.ui.common.HexBadge
+import io.github.serogee.hive.ui.common.HexBeeAvatar
 import io.github.serogee.hive.ui.common.MetricStatChip
 import io.github.serogee.hive.ui.common.SectionHeader
 import io.github.serogee.hive.ui.common.SleekCard
@@ -77,13 +79,17 @@ fun ResultsContent(results: RoomResults, isHost: Boolean) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     HexBadge(
                         text = "${entry.rank}",
-                        size = 40.dp,
+                        size = 32.dp,
                         color = if (isFirst) Honey else MaterialTheme.colorScheme.primaryContainer,
                         contentColor = if (isFirst) Graphite else MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    HexBeeAvatar(
+                        avatar = entry.avatar ?: BeeAvatar.fromName(entry.displayName),
+                        size = 36.dp,
                     )
                     Column {
                         Text(
