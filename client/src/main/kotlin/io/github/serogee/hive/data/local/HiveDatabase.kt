@@ -86,6 +86,7 @@ data class StackRow(
     val updatedAt: Long,
     val questionCount: Int,
     val localOnly: Boolean = false,
+    val lastReviewedAt: Long = 0L,
 )
 
 @Dao
@@ -93,7 +94,8 @@ interface StackDao {
     @Query(
         """
         SELECT stacks.id, stacks.title, stacks.description, stacks.updatedAt, stacks.localOnly,
-            (SELECT COUNT(*) FROM questions WHERE questions.stackId = stacks.id) AS questionCount
+            (SELECT COUNT(*) FROM questions WHERE questions.stackId = stacks.id) AS questionCount,
+            COALESCE((SELECT MAX(updatedAt) FROM review_attempts WHERE review_attempts.stackId = stacks.id), 0) AS lastReviewedAt
         FROM stacks ORDER BY stacks.updatedAt DESC
         """,
     )

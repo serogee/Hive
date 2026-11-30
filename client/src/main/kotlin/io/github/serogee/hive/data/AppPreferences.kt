@@ -11,6 +11,7 @@ import io.github.serogee.hive.audio.SoundPreferences
 import io.github.serogee.hive.core.api.HiveJson
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.RoomId
+import io.github.serogee.hive.core.model.StackId
 import io.github.serogee.hive.data.auth.SessionStore
 import io.github.serogee.hive.data.auth.UserSession
 import io.github.serogee.hive.data.sync.AccountNameStore
@@ -70,6 +71,11 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
         prefs.decode(ROOM_SNOOZES, MapSerializer(String.serializer(), Long.serializer())).orEmpty()
     }
 
+    /** Most recent timestamp each stack was opened, reviewed, or hosted on this phone, by stack ID. */
+    val stackLastOpened: Flow<Map<String, Long>> = store.data.map { prefs ->
+        prefs.decode(STACK_LAST_OPENED, MapSerializer(String.serializer(), Long.serializer())).orEmpty()
+    }
+
     /** The signed-in account's display name, which can differ from the name of the sign-in. */
     val accountName: Flow<SavedAccountName?> = store.data.map { it.decode(ACCOUNT_NAME, SavedAccountName.serializer()) }
 
@@ -127,6 +133,14 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
         val now = System.currentTimeMillis()
         val snoozes = prefs.decode(ROOM_SNOOZES, serializer).orEmpty().filterValues { it > now } + (roomId.value to until)
         prefs[ROOM_SNOOZES] = HiveJson.encodeToString(serializer, snoozes)
+    }
+
+    /** Records that [stackId] was opened, reviewed, or hosted at [at], keeping the latest timestamp. */
+    suspend fun recordStackOpened(stackId: StackId, at: Long = System.currentTimeMillis()) = store.edit { prefs ->
+        val serializer = MapSerializer(String.serializer(), Long.serializer())
+        val existing = prefs.decode(STACK_LAST_OPENED, serializer).orEmpty()
+        val latest = maxOf(existing[stackId.value] ?: 0L, at)
+        prefs[STACK_LAST_OPENED] = HiveJson.encodeToString(serializer, existing + (stackId.value to latest))
     }
 
     suspend fun setAnswerColors(choice: AnswerColorChoice) = store.edit { it[ANSWER_COLORS] = choice.name }
@@ -198,6 +212,7 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
         val SYNC_STATE = stringPreferencesKey("sync_state")
         val INCLUDE_PRERELEASES = booleanPreferencesKey("include_prereleases")
         val ROOM_SNOOZES = stringPreferencesKey("room_snoozes")
+        val STACK_LAST_OPENED = stringPreferencesKey("stack_last_opened")
         val ACCOUNT_NAME = stringPreferencesKey("account_name")
     }
 }
