@@ -51,6 +51,7 @@ import io.github.serogee.hive.ui.common.HexBeeAvatar
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
 import io.github.serogee.hive.ui.common.HiveDialog
+import io.github.serogee.hive.ui.common.HiveSegment
 import io.github.serogee.hive.ui.common.LocalAnswerInput
 import io.github.serogee.hive.ui.common.LocalAppContainer
 import io.github.serogee.hive.ui.common.MusicToggleButton
@@ -63,6 +64,8 @@ import io.github.serogee.hive.ui.common.TagPill
 import io.github.serogee.hive.ui.common.TopBarActionPill
 import io.github.serogee.hive.ui.common.label
 import kotlinx.coroutines.launch
+
+private enum class DiscussionTab { QUESTION, STANDINGS }
 
 /** One room from lobby to results, for the Host or a Player. */
 @Composable
@@ -89,7 +92,15 @@ fun LobbyScreen(roomId: String, onLeft: () -> Unit) {
     }
     val liveQuestion = room?.live
     var draftAnswer by remember(liveQuestion?.question?.id) { mutableStateOf<Answer?>(null) }
+    var discussionTab by remember(liveQuestion?.question?.id) { mutableStateOf(DiscussionTab.QUESTION) }
     var peekOption by remember { mutableStateOf<PeekOption?>(null) }
+    val showDiscussionTabs = room != null &&
+        room.room.status == RoomStatus.LIVE &&
+        room.room.mode == RoomMode.DISCUSSION &&
+        liveQuestion != null &&
+        !liveQuestion.isOpen &&
+        liveQuestion.standings.isNotEmpty()
+    LaunchedEffect(showDiscussionTabs) { if (!showDiscussionTabs) discussionTab = DiscussionTab.QUESTION }
     val answerInput = LocalAnswerInput.current
     val playerAnswering = room != null &&
         room.room.status == RoomStatus.LIVE &&
@@ -250,38 +261,69 @@ fun LobbyScreen(roomId: String, onLeft: () -> Unit) {
                             onPeekChange = { peekOption = it },
                         )
                         live == null -> Text("Waiting for the first question.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        isHost -> HostLiveContent(
-                            live = live,
-                            busy = state.busy,
-                            onCommand = viewModel::command,
-                            onTimeUp = { viewModel.refreshNow() },
-                            onTick = { questionId, seconds ->
-                                container.audio.playSfxOnce(
-                                    key = "tick:$roomId:${questionId.value}:$seconds",
-                                    cue = Sfx.TICK,
-                                    scope = AudioScope.MULTIPLAYER,
+                        else -> {
+                            if (showDiscussionTabs) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    HiveSegment(
+                                        text = "Question ${live.question.number}",
+                                        selected = discussionTab == DiscussionTab.QUESTION,
+                                        onClick = { discussionTab = DiscussionTab.QUESTION },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    HiveSegment(
+                                        text = "Standings",
+                                        selected = discussionTab == DiscussionTab.STANDINGS,
+                                        onClick = { discussionTab = DiscussionTab.STANDINGS },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                            if (showDiscussionTabs && discussionTab == DiscussionTab.STANDINGS) {
+                                DiscussionStandingsContent(
+                                    live = live,
+                                    youId = room.you.id,
+                                    isHost = isHost,
+                                    busy = state.busy,
+                                    onCommand = viewModel::command,
+                                    scrollable = playerAnswering,
+                                    modifier = if (playerAnswering) Modifier.weight(1f) else Modifier,
                                 )
-                            },
-                        )
-                        else -> PlayerLiveContent(
-                            live = live,
-                            pending = state.pending,
-                            onSubmit = { viewModel.submit(live.question.id, it) },
-                            onRetry = viewModel::retrySubmit,
-                            onTimeUp = { viewModel.refreshNow() },
-                            modifier = Modifier.weight(1f),
-                            externalActions = true,
-                            onDraftAnswer = { draftAnswer = it },
-                            onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.MULTIPLAYER) },
-                            onTick = { questionId, seconds ->
-                                container.audio.playSfxOnce(
-                                    key = "tick:$roomId:${questionId.value}:$seconds",
-                                    cue = Sfx.TICK,
-                                    scope = AudioScope.MULTIPLAYER,
+                            } else if (isHost) {
+                                HostLiveContent(
+                                    live = live,
+                                    busy = state.busy,
+                                    onCommand = viewModel::command,
+                                    onTimeUp = { viewModel.refreshNow() },
+                                    onTick = { questionId, seconds ->
+                                        container.audio.playSfxOnce(
+                                            key = "tick:$roomId:${questionId.value}:$seconds",
+                                            cue = Sfx.TICK,
+                                            scope = AudioScope.MULTIPLAYER,
+                                        )
+                                    },
                                 )
-                            },
-                            onPeekChange = { peekOption = it },
-                        )
+                            } else {
+                                PlayerLiveContent(
+                                    live = live,
+                                    pending = state.pending,
+                                    onSubmit = { viewModel.submit(live.question.id, it) },
+                                    onRetry = viewModel::retrySubmit,
+                                    onTimeUp = { viewModel.refreshNow() },
+                                    modifier = Modifier.weight(1f),
+                                    externalActions = true,
+                                    onDraftAnswer = { draftAnswer = it },
+                                    onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.MULTIPLAYER) },
+                                    onTick = { questionId, seconds ->
+                                        container.audio.playSfxOnce(
+                                            key = "tick:$roomId:${questionId.value}:$seconds",
+                                            cue = Sfx.TICK,
+                                            scope = AudioScope.MULTIPLAYER,
+                                        )
+                                    },
+                                    onPeekChange = { peekOption = it },
+                                )
+                            }
+                        }
                     }
                 }
                 RoomStatus.ENDED -> {

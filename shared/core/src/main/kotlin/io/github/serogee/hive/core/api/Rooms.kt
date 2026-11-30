@@ -34,6 +34,8 @@ data class CreateRoomRequest(
     val maxPlayers: Int? = null,
     /** Host's bee avatar when creating a room as a guest or overriding the account default. */
     val hostAvatar: BeeAvatar? = null,
+    /** Shows live standings between questions in Discussion mode when answers reveal after each question. */
+    val showLeaderboardBetweenQuestions: Boolean = true,
 )
 
 /** What anyone with the room code may see before joining. It contains no answers. */
@@ -60,6 +62,7 @@ data class RoomSummary(
     /** Epoch milliseconds when the Host created the room. Null from servers that do not say. */
     val createdAt: Long? = null,
     val hostAvatar: BeeAvatar? = null,
+    val showLeaderboardBetweenQuestions: Boolean = true,
 )
 
 @Serializable

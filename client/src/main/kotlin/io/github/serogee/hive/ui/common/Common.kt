@@ -1,6 +1,9 @@
 package io.github.serogee.hive.ui.common
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,13 +36,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +64,7 @@ import io.github.serogee.hive.ui.theme.HEXAGON_RATIO
 import io.github.serogee.hive.ui.theme.HexagonShape
 import io.github.serogee.hive.ui.theme.Graphite
 import io.github.serogee.hive.ui.theme.Honey
+import io.github.serogee.hive.ui.theme.answerColors
 import io.github.serogee.hive.ui.theme.hiveColors
 import io.github.serogee.hive.ui.theme.honeyShadow
 import kotlin.coroutines.cancellation.CancellationException
@@ -610,5 +618,62 @@ fun ErrorText(message: String?) {
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+/**
+ * Three-segment progress bar (correct, incorrect, remaining) using [MaterialTheme.answerColors]
+ * so APP_HONEY, GREEN_RED, and colour-blind BLUE_ORANGE palettes all work seamlessly.
+ */
+@Composable
+fun AnswerProgressBar(
+    correct: Int,
+    wrong: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    height: Dp = 8.dp,
+    label: String? = null,
+) {
+    val safeTotal = total.coerceAtLeast(1)
+    val safeCorrect = correct.coerceIn(0, safeTotal)
+    val safeWrong = wrong.coerceIn(0, safeTotal - safeCorrect)
+    val remaining = (safeTotal - safeCorrect - safeWrong).coerceAtLeast(0)
+    val correctFraction by animateFloatAsState(
+        targetValue = safeCorrect.toFloat() / safeTotal,
+        animationSpec = tween(250),
+        label = "correctFraction",
+    )
+    val wrongFraction by animateFloatAsState(
+        targetValue = safeWrong.toFloat() / safeTotal,
+        animationSpec = tween(250),
+        label = "wrongFraction",
+    )
+    val rightColor = MaterialTheme.answerColors.right.chip
+    val wrongColor = MaterialTheme.answerColors.wrong.chip
+    val emptyColor = MaterialTheme.hiveColors.emptyCell
+    val description = label ?: "$safeCorrect correct, $safeWrong incorrect, $remaining remaining out of $safeTotal"
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo((safeCorrect + safeWrong).toFloat() / safeTotal, 0f..1f)
+            },
+        shape = MaterialTheme.shapes.small,
+        color = emptyColor,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val correctWidth = size.width * correctFraction
+            val wrongWidth = size.width * wrongFraction
+            if (correctWidth > 0f) {
+                drawRect(color = rightColor, topLeft = Offset.Zero, size = Size(correctWidth, size.height))
+            }
+            if (wrongWidth > 0f) {
+                drawRect(color = wrongColor, topLeft = Offset(correctWidth, 0f), size = Size(wrongWidth, size.height))
+            }
+        }
     }
 }

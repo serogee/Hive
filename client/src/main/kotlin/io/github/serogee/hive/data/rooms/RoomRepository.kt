@@ -46,6 +46,8 @@ data class RoomOptions(
     val shuffleChoices: Boolean = false,
     /** The most Players at one time, or null for no limit. */
     val maxPlayers: Int? = null,
+    /** Shows live standings between questions in Discussion rooms when answers reveal after each question. */
+    val showLeaderboardBetweenQuestions: Boolean = true,
 ) {
     fun request(stack: StackSnapshot, hostDisplayName: String? = null, hostAvatar: BeeAvatar? = null) = CreateRoomRequest(
         stack = stack,
@@ -60,6 +62,7 @@ data class RoomOptions(
         shuffleChoices = shuffleChoices,
         maxPlayers = maxPlayers,
         hostAvatar = hostAvatar,
+        showLeaderboardBetweenQuestions = showLeaderboardBetweenQuestions,
     )
 }
 
