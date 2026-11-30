@@ -107,7 +107,7 @@ object Review {
 
     /** Marks the current flashcard as reviewed (if not already marked) and moves to the next card. */
     fun advanceFlashcard(attempt: ReviewAttempt): ReviewAttempt {
-        val question = checkNotNull(attempt.current) { "The review has finished." }
+        val question = attempt.current ?: return attempt
         val updated = if (question.id.value in attempt.outcomes) {
             attempt
         } else {

@@ -8,22 +8,23 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,9 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,6 +69,7 @@ import io.github.serogee.hive.ui.common.AnswerInput
 import io.github.serogee.hive.ui.common.AnswerTaps
 import io.github.serogee.hive.ui.common.Caption
 import io.github.serogee.hive.ui.common.ChoiceGrid
+import io.github.serogee.hive.ui.common.ChoiceLayout
 import io.github.serogee.hive.ui.common.ChoiceOption
 import io.github.serogee.hive.ui.common.CleanAnswerField
 import io.github.serogee.hive.ui.common.HeroCard
@@ -90,6 +91,7 @@ import io.github.serogee.hive.ui.common.ProgressCells
 import io.github.serogee.hive.ui.common.SectionHeader
 import io.github.serogee.hive.ui.common.SleekCard
 import io.github.serogee.hive.ui.common.TagPill
+import io.github.serogee.hive.ui.common.TopBarActionPill
 import io.github.serogee.hive.ui.common.VerdictBox
 import io.github.serogee.hive.ui.common.VerdictTag
 import io.github.serogee.hive.ui.common.answerTileState
@@ -157,22 +159,15 @@ class ReviewViewModel(
         }
     }
 
-    fun advance() {
-        val before = _attempt.value ?: return
-        val changed = update(Review::next)
-        if (!changed) return
-        val after = _attempt.value ?: return
-        if (!before.isFinished && after.isFinished) {
-            audio.playSfxOnce("review-finish:$attemptId", Sfx.RESULTS_FANFARE, AudioScope.SOLO)
-        } else if (after.position != before.position) {
-            audio.playSfx(Sfx.NEXT, AudioScope.SOLO)
-        }
-    }
+    fun advance() = stepForward(Review::next)
 
     /** Marks the current flashcard reviewed and moves to the next card. */
-    fun advanceFlashcard() {
+    fun advanceFlashcard() = stepForward(Review::advanceFlashcard)
+
+    private fun stepForward(change: (ReviewAttempt) -> ReviewAttempt) {
         val before = _attempt.value ?: return
-        val changed = update(Review::advanceFlashcard)
+        if (before.isFinished) return
+        val changed = update(change)
         if (!changed) return
         val after = _attempt.value ?: return
         if (!before.isFinished && after.isFinished) {
@@ -183,18 +178,6 @@ class ReviewViewModel(
     }
 
     fun previous() = update(Review::previous)
-
-    fun mark(gotIt: Boolean) {
-        val before = _attempt.value ?: return
-        val changed = update { Review.mark(it, gotIt) }
-        if (!changed) return
-        val after = _attempt.value ?: return
-        if (!before.isFinished && after.isFinished) {
-            audio.playSfxOnce("review-finish:$attemptId", Sfx.RESULTS_FANFARE, AudioScope.SOLO)
-        } else {
-            audio.playSfx(if (gotIt) Sfx.CORRECT else Sfx.INCORRECT, AudioScope.SOLO)
-        }
-    }
 
     fun abandon(onDone: () -> Unit) = viewModelScope.launch {
         abandoned = true
@@ -463,40 +446,41 @@ fun ReviewScreen(attemptId: String, onOpenAttempt: (String) -> Unit, onExit: () 
                 )
             }
 
-            val activeQuestion = question ?: return@Page
-            if (isQuiz) {
-                QuizStage(
-                    question = activeQuestion,
-                    preferTyping = current.settings.preferTyping,
-                    choiceLayout = choiceLayout,
-                    outcome = outcome,
-                    savedAnswer = savedAnswer,
-                    typed = typed,
-                    onTypedChange = { typed = it },
-                    choice = choice,
-                    onChoiceChange = { choice = it },
-                    truth = truth,
-                    onTruthChange = { truth = it },
-                    showChoices = showChoices,
-                    onToggleChoices = { showChoices = !showChoices },
-                    onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.SOLO) },
-                    onCheck = viewModel::check,
-                    onPeekChange = { peekOption = it },
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                FlashCardStage(
-                    question = activeQuestion,
-                    preferTyping = current.settings.preferTyping,
-                    flipped = flipped,
-                    onToggleFlip = {
-                        flipped = !flipped
-                        container.audio.playSfx(Sfx.FLIP, AudioScope.SOLO)
-                    },
-                    guess = guess,
-                    onGuessChange = { guess = it },
-                    modifier = Modifier.weight(1f),
-                )
+            key(cardKey) {
+                if (isQuiz) {
+                    QuizStage(
+                        question = question,
+                        preferTyping = current.settings.preferTyping,
+                        choiceLayout = choiceLayout,
+                        outcome = outcome,
+                        savedAnswer = savedAnswer,
+                        typed = typed,
+                        onTypedChange = { typed = it },
+                        choice = choice,
+                        onChoiceChange = { choice = it },
+                        truth = truth,
+                        onTruthChange = { truth = it },
+                        showChoices = showChoices,
+                        onToggleChoices = { showChoices = !showChoices },
+                        onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.SOLO) },
+                        onCheck = viewModel::check,
+                        onPeekChange = { peekOption = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    FlashCardStage(
+                        question = question,
+                        preferTyping = current.settings.preferTyping,
+                        flipped = flipped,
+                        onToggleFlip = {
+                            flipped = !flipped
+                            container.audio.playSfx(Sfx.FLIP, AudioScope.SOLO)
+                        },
+                        guess = guess,
+                        onGuessChange = { guess = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
 
@@ -519,41 +503,15 @@ fun ReviewScreen(attemptId: String, onOpenAttempt: (String) -> Unit, onExit: () 
     }
 }
 
-@Composable
-private fun TopBarActionPill(
-    icon: ImageVector,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
-        }
-    }
-}
-
 /**
- * Variation B Quiz layout: framed middle-aligned question stage taking the remaining vertical
- * space, with choices (Stacked or Two Columns) or a clean blank answer field anchored at the bottom.
+ * Framed middle-aligned quiz stage taking the remaining vertical space, with choices
+ * (Stacked or Two Columns) or a clean answer field anchored at the bottom.
  */
 @Composable
 private fun QuizStage(
     question: Question,
     preferTyping: Boolean,
-    choiceLayout: io.github.serogee.hive.ui.common.ChoiceLayout,
+    choiceLayout: ChoiceLayout,
     outcome: Outcome?,
     savedAnswer: Answer?,
     typed: String,
@@ -579,131 +537,128 @@ private fun QuizStage(
     val shownTruth = (savedAnswer as? Answer.TrueFalse)?.value ?: truth
     val typing = preferTyping || question is Question.Identification
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // Framed middle-aligned Question Stage filling remaining space above choices/input.
-        Surface(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(2.dp, MaterialTheme.hiveColors.border),
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val maxChoicesHeight = (maxHeight * 0.60f).coerceAtLeast(120.dp)
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
+            // Framed middle-aligned Question Stage filling remaining space above choices/input.
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
-                contentAlignment = Alignment.Center,
+                    .weight(1f)
+                    .fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(2.dp, MaterialTheme.hiveColors.border),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp, vertical = 18.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         TagPill(text = question.typeLabel(), selected = false)
-                        TagPill(
-                            text = if (question.points == 1) "1 pt" else "${question.points} pts",
-                            selected = true,
+                        Text(
+                            text = question.prompt,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
                         )
-                    }
-                    Text(
-                        text = question.prompt,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                    )
-                    if (typing && question is Question.MultipleChoice) {
-                        HiveTextButton(if (showChoices) "Hide choices" else "Show choices", onClick = onToggleChoices)
-                        if (showChoices) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                question.choices.forEach {
-                                    Text("• ${it.text}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (typing && question is Question.MultipleChoice) {
+                            HiveTextButton(if (showChoices) "Hide choices" else "Show choices", onClick = onToggleChoices)
+                            if (showChoices) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    question.choices.forEach {
+                                        Text("• ${it.text}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                         }
-                    }
-                    if (checked) {
-                        Spacer(Modifier.height(2.dp))
-                        AnswerFeedback(question, correct = outcome == Outcome.CORRECT)
+                        if (checked) {
+                            Spacer(Modifier.height(2.dp))
+                            AnswerFeedback(question, correct = outcome == Outcome.CORRECT)
+                        }
                     }
                 }
             }
-        }
 
-        // Bottom-anchored answer controls
-        if (typing) {
-            CleanAnswerField(
-                value = shownTyped,
-                onValueChange = { onTypedChange(it.take(QuestionDraft.MAX_ANSWER_LENGTH)) },
-                enabled = !checked,
-            )
-        } else {
-            val options = when (question) {
-                is Question.MultipleChoice -> question.choices.mapIndexed { index, option ->
-                    ChoiceOption(
-                        id = option.id.value,
-                        letter = choiceLetter(index),
-                        text = option.text,
-                        state = answerTileState(
-                            selected = shownChoice == option.id.value,
-                            correct = if (checked) option.id == question.correctChoiceId else null,
-                        ),
-                        onClick = {
-                            onChoiceChange(option.id.value)
-                            if (taps.locksIn(option.id.value, SystemClock.uptimeMillis())) {
-                                onCheck(Answer.SelectedChoice(option.id))
-                            } else {
-                                onTap()
-                            }
-                        },
-                    )
+            // Bottom-anchored answer controls
+            if (typing) {
+                CleanAnswerField(
+                    value = shownTyped,
+                    onValueChange = { onTypedChange(it.take(QuestionDraft.MAX_ANSWER_LENGTH)) },
+                    enabled = !checked,
+                )
+            } else {
+                val options = when (question) {
+                    is Question.MultipleChoice -> question.choices.mapIndexed { index, option ->
+                        ChoiceOption(
+                            id = option.id.value,
+                            letter = choiceLetter(index),
+                            text = option.text,
+                            state = answerTileState(
+                                selected = shownChoice == option.id.value,
+                                correct = if (checked) option.id == question.correctChoiceId else null,
+                            ),
+                            onClick = {
+                                onChoiceChange(option.id.value)
+                                if (taps.locksIn(option.id.value, SystemClock.uptimeMillis())) {
+                                    onCheck(Answer.SelectedChoice(option.id))
+                                } else {
+                                    onTap()
+                                }
+                            },
+                        )
+                    }
+                    is Question.TrueFalse -> listOf(true, false).map { value ->
+                        ChoiceOption(
+                            id = "$value",
+                            letter = if (value) "T" else "F",
+                            text = if (value) "True" else "False",
+                            state = answerTileState(
+                                selected = shownTruth == value,
+                                correct = if (checked) value == question.answer else null,
+                            ),
+                            onClick = {
+                                onTruthChange(value)
+                                if (taps.locksIn("$value", SystemClock.uptimeMillis())) {
+                                    onCheck(Answer.TrueFalse(value))
+                                } else {
+                                    onTap()
+                                }
+                            },
+                        )
+                    }
+                    is Question.Identification -> emptyList()
                 }
-                is Question.TrueFalse -> listOf(true, false).map { value ->
-                    ChoiceOption(
-                        id = "$value",
-                        letter = if (value) "T" else "F",
-                        text = if (value) "True" else "False",
-                        state = answerTileState(
-                            selected = shownTruth == value,
-                            correct = if (checked) value == question.answer else null,
-                        ),
-                        onClick = {
-                            onTruthChange(value)
-                            if (taps.locksIn("$value", SystemClock.uptimeMillis())) {
-                                onCheck(Answer.TrueFalse(value))
-                            } else {
-                                onTap()
-                            }
-                        },
-                    )
-                }
-                is Question.Identification -> emptyList()
+                ChoiceGrid(
+                    options = options,
+                    layout = choiceLayout,
+                    enabled = !checked,
+                    onPeekChange = onPeekChange,
+                    modifier = Modifier
+                        .heightIn(max = maxChoicesHeight)
+                        .verticalScroll(rememberScrollState()),
+                )
             }
-            ChoiceGrid(
-                options = options,
-                layout = choiceLayout,
-                enabled = !checked,
-                onPeekChange = onPeekChange,
-            )
         }
     }
 }
 
 /**
- * Variation A Flashcard: constant-size clickable 3D Y-axis flip card where the question stays in
- * the exact same centered position on both front and back faces.
+ * Clickable 3D Y-axis flip flashcard where the question stays in the exact same centered position
+ * on both front and back faces.
  */
 @Composable
 private fun FlashCardStage(
@@ -736,7 +691,8 @@ private fun FlashCardStage(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(360.dp)
+                    .heightIn(max = 360.dp)
+                    .fillMaxHeight()
                     .graphicsLayer {
                         rotationY = rotation
                         cameraDistance = 12f * density
@@ -842,9 +798,9 @@ private fun FlashCardStage(
     }
 }
 
-/** Shows the correct answer and explanation. [correct] is null on flashcards, which have no verdict. */
+/** Shows the correct answer and explanation for a checked quiz question. */
 @Composable
-private fun AnswerFeedback(question: Question, correct: Boolean?) {
+private fun AnswerFeedback(question: Question, correct: Boolean) {
     val details: @Composable ColumnScope.() -> Unit = {
         Text(
             "Answer: ${question.describe(question.correctAnswer())}",
@@ -855,11 +811,7 @@ private fun AnswerFeedback(question: Question, correct: Boolean?) {
         }
         question.explanation?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
-    if (correct == null) {
-        NoteBox(content = details)
-    } else {
-        VerdictBox(right = correct, title = if (correct) "Correct" else "Incorrect", content = details)
-    }
+    VerdictBox(right = correct, title = if (correct) "Correct" else "Incorrect", content = details)
 }
 
 @Composable
@@ -912,8 +864,6 @@ private fun ReviewSummary(
             badgeText = "FLASHCARDS COMPLETED",
             title = "$reviewed of $total",
             subtitle = if (total == 1) "card reviewed" else "cards reviewed",
-            buttonText = "Repeat stack",
-            onButtonClick = onRepeat,
         )
     }
 
