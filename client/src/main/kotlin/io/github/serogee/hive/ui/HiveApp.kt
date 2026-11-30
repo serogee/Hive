@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -232,7 +233,9 @@ fun HiveApp(pendingJoin: JoinLink? = null, onJoinHandled: () -> Unit = {}) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding),
             // Tabs switch at once. Other screens fade quickly, because the default fade takes 700 ms.
             enterTransition = { if (betweenTabs()) EnterTransition.None else fadeIn(tween(FADE_MILLIS)) },
             exitTransition = { if (betweenTabs()) ExitTransition.None else fadeOut(tween(FADE_MILLIS)) },

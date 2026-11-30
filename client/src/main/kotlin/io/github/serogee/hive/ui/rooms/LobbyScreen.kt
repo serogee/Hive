@@ -1,11 +1,14 @@
 package io.github.serogee.hive.ui.rooms
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,10 +51,13 @@ import io.github.serogee.hive.ui.common.HiveDialog
 import io.github.serogee.hive.ui.common.LocalAnswerInput
 import io.github.serogee.hive.ui.common.LocalAppContainer
 import io.github.serogee.hive.ui.common.MusicToggleButton
+import io.github.serogee.hive.ui.common.OptionPeekOverlay
 import io.github.serogee.hive.ui.common.Page
+import io.github.serogee.hive.ui.common.PeekOption
 import io.github.serogee.hive.ui.common.SectionHeader
 import io.github.serogee.hive.ui.common.SleekCard
 import io.github.serogee.hive.ui.common.TagPill
+import io.github.serogee.hive.ui.common.TopBarActionPill
 import io.github.serogee.hive.ui.common.label
 import kotlinx.coroutines.launch
 
@@ -80,14 +86,18 @@ fun LobbyScreen(roomId: String, onLeft: () -> Unit) {
     }
     val liveQuestion = room?.live
     var draftAnswer by remember(liveQuestion?.question?.id) { mutableStateOf<Answer?>(null) }
+    var peekOption by remember { mutableStateOf<PeekOption?>(null) }
     val answerInput = LocalAnswerInput.current
     val playerAnswering = room != null &&
         room.room.status == RoomStatus.LIVE &&
         room.you.role == RoomRole.PLAYER &&
         liveQuestion != null &&
-        (room.room.mode == RoomMode.DISCUSSION || room.attempt?.finished != true)
+        (room.room.mode == RoomMode.DISCUSSION || (room.attempt?.started == true && room.attempt?.finished != true))
+    val showMusicToggle = musicPolicy.allowed && musicState.isMusicAvailable(AudioScope.MULTIPLAYER)
 
-    val bottomBar: (@Composable () -> Unit)? = if (playerAnswering && room != null && liveQuestion != null) {
+    LaunchedEffect(liveQuestion?.question?.id, playerAnswering) { peekOption = null }
+
+    val bottomBar: (@Composable () -> Unit)? = if (playerAnswering) {
         val sendingThis = state.pending?.takeIf { it.questionId == liveQuestion.question.id }
         val received = liveQuestion.yourAnswer
         val isAsync = room.room.mode == RoomMode.ASYNCHRONOUS
@@ -138,157 +148,182 @@ fun LobbyScreen(roomId: String, onLeft: () -> Unit) {
         null
     }
 
-    Page(
-        title = room?.room?.title ?: "Sessions",
-        subtitle = room?.let { "${it.room.mode.label()}, ${it.room.questionCount} questions" },
-        action = if (musicPolicy.allowed && musicState.isMusicAvailable(AudioScope.MULTIPLAYER)) {
-            {
-                MusicToggleButton(
-                    musicOn = musicOn,
-                    onToggle = { container.audio.toggleSessionMusic(sessionKey, AudioScope.MULTIPLAYER) },
-                    framed = true,
-                )
-            }
-        } else {
-            null
-        },
-        bottomBar = bottomBar,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (room?.room?.status != RoomStatus.ENDED) {
-                TagPill(
-                    text = state.connection.label(),
-                    selected = state.connection == Connection.LIVE,
-                )
-            }
-            room?.let {
-                TagPill(
-                    text = it.room.status.label(),
-                    selected = false,
-                )
-            }
-        }
-        state.fatalError?.let {
-            ErrorText(it)
-            HiveButton("Back", onClick = onLeft, modifier = Modifier.fillMaxWidth(), style = HiveButtonStyle.SECONDARY)
-            return@Page
-        }
-        if (room == null) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            if (state.connection == Connection.RECONNECTING) {
-                UnreachableRoom(state.hostedHere, onBack = onLeft, onLeave = { confirmLeave = true })
-            }
-            return@Page
-        }
-
-        val isHost = room.you.role == RoomRole.HOST
-        // Once the room has ended, this phone can stop serving rooms.
-        LaunchedEffect(room.room.status) { if (isHost && room.room.status == RoomStatus.ENDED) container.stopHostingSoon() }
-        when (room.room.status) {
-            RoomStatus.LOBBY -> LobbyContent(
-                room = room,
-                isHost = isHost,
-                busy = state.busy,
-                onStart = { viewModel.command(HostCommand.Start) },
-                onEdit = { editing = true },
-            )
-            RoomStatus.LIVE -> {
-                val live = room.live
-                when {
-                    room.room.mode == RoomMode.ASYNCHRONOUS && isHost ->
-                        HostAsyncContent(room, state.busy, onCommand = viewModel::command)
-                    room.room.mode == RoomMode.ASYNCHRONOUS -> PlayerAsyncContent(
-                        room = room,
-                        pending = state.pending,
-                        busy = state.busy,
-                        onAttempt = viewModel::attempt,
-                        onSubmit = { answer -> live?.let { viewModel.submit(it.question.id, answer) } },
-                        onRetry = viewModel::retrySubmit,
-                        onTimeUp = { viewModel.refreshNow() },
-                        externalActions = true,
-                        onDraftAnswer = { draftAnswer = it },
-                        onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.MULTIPLAYER) },
-                        onTick = { questionId, seconds ->
-                            container.audio.playSfxOnce(
-                                key = "tick:$roomId:${questionId.value}:$seconds",
-                                cue = Sfx.TICK,
-                                scope = AudioScope.MULTIPLAYER,
+    Box(modifier = Modifier.fillMaxSize()) {
+        Page(
+            title = room?.room?.title ?: "Sessions",
+            subtitle = room?.let { "${it.room.mode.label()}, ${it.room.questionCount} questions" },
+            action = if (playerAnswering || showMusicToggle) {
+                {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (playerAnswering) {
+                            TopBarActionPill(
+                                icon = Icons.AutoMirrored.Outlined.ExitToApp,
+                                label = "Leave",
+                                tint = MaterialTheme.colorScheme.error,
+                                onClick = { confirmLeave = true },
                             )
-                        },
+                        }
+                        if (showMusicToggle) {
+                            MusicToggleButton(
+                                musicOn = musicOn,
+                                onToggle = { container.audio.toggleSessionMusic(sessionKey, AudioScope.MULTIPLAYER) },
+                                framed = true,
+                            )
+                        }
+                    }
+                }
+            } else {
+                null
+            },
+            bottomBar = bottomBar,
+            scrollable = !playerAnswering,
+            imeAware = playerAnswering && liveQuestion.question is PlayerQuestion.Identification,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (room?.room?.status != RoomStatus.ENDED) {
+                    TagPill(
+                        text = state.connection.label(),
+                        selected = state.connection == Connection.LIVE,
                     )
-                    live == null -> Text("Waiting for the first question.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    isHost -> HostLiveContent(
-                        live = live,
-                        busy = state.busy,
-                        onCommand = viewModel::command,
-                        onTimeUp = { viewModel.refreshNow() },
-                        onTick = { questionId, seconds ->
-                            container.audio.playSfxOnce(
-                                key = "tick:$roomId:${questionId.value}:$seconds",
-                                cue = Sfx.TICK,
-                                scope = AudioScope.MULTIPLAYER,
-                            )
-                        },
-                    )
-                    else -> PlayerLiveContent(
-                        live = live,
-                        pending = state.pending,
-                        onSubmit = { viewModel.submit(live.question.id, it) },
-                        onRetry = viewModel::retrySubmit,
-                        onTimeUp = { viewModel.refreshNow() },
-                        externalActions = true,
-                        onDraftAnswer = { draftAnswer = it },
-                        onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.MULTIPLAYER) },
-                        onTick = { questionId, seconds ->
-                            container.audio.playSfxOnce(
-                                key = "tick:$roomId:${questionId.value}:$seconds",
-                                cue = Sfx.TICK,
-                                scope = AudioScope.MULTIPLAYER,
-                            )
-                        },
+                }
+                room?.let {
+                    TagPill(
+                        text = it.room.status.label(),
+                        selected = false,
                     )
                 }
             }
-            RoomStatus.ENDED -> {
-                val results = state.results
-                if (results == null) CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) else ResultsContent(results, isHost)
+            state.fatalError?.let {
+                ErrorText(it)
+                HiveButton("Back", onClick = onLeft, modifier = Modifier.fillMaxWidth(), style = HiveButtonStyle.SECONDARY)
+                return@Page
             }
-        }
-        ErrorText(state.error)
+            if (room == null) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                if (state.connection == Connection.RECONNECTING) {
+                    UnreachableRoom(state.hostedHere, onBack = onLeft, onLeave = { confirmLeave = true })
+                }
+                return@Page
+            }
 
-        when {
-            room.room.status == RoomStatus.ENDED ->
-                HiveButton("Done", onClick = onLeft, modifier = Modifier.fillMaxWidth())
-            isHost -> {
-                HiveButton(
-                    text = "Leave for now",
-                    onClick = onLeft,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = HiveButtonStyle.SECONDARY,
+            val isHost = room.you.role == RoomRole.HOST
+            // Once the room has ended, this phone can stop serving rooms.
+            LaunchedEffect(room.room.status) { if (isHost && room.room.status == RoomStatus.ENDED) container.stopHostingSoon() }
+            when (room.room.status) {
+                RoomStatus.LOBBY -> LobbyContent(
+                    room = room,
+                    isHost = isHost,
+                    busy = state.busy,
+                    onStart = { viewModel.command(HostCommand.Start) },
+                    onEdit = { editing = true },
                 )
-                Text(
-                    "The session stays open. Come back to it from the Sessions tab.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // A live room has its own button for this.
-                if (room.room.status == RoomStatus.LOBBY) {
+                RoomStatus.LIVE -> {
+                    val live = room.live
+                    when {
+                        room.room.mode == RoomMode.ASYNCHRONOUS && isHost ->
+                            HostAsyncContent(room, state.busy, onCommand = viewModel::command)
+                        room.room.mode == RoomMode.ASYNCHRONOUS -> PlayerAsyncContent(
+                            room = room,
+                            pending = state.pending,
+                            busy = state.busy,
+                            onAttempt = viewModel::attempt,
+                            onSubmit = { answer -> live?.let { viewModel.submit(it.question.id, answer) } },
+                            onRetry = viewModel::retrySubmit,
+                            onTimeUp = { viewModel.refreshNow() },
+                            modifier = if (playerAnswering) Modifier.weight(1f) else Modifier,
+                            externalActions = true,
+                            onDraftAnswer = { draftAnswer = it },
+                            onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.MULTIPLAYER) },
+                            onTick = { questionId, seconds ->
+                                container.audio.playSfxOnce(
+                                    key = "tick:$roomId:${questionId.value}:$seconds",
+                                    cue = Sfx.TICK,
+                                    scope = AudioScope.MULTIPLAYER,
+                                )
+                            },
+                            onPeekChange = { peekOption = it },
+                        )
+                        live == null -> Text("Waiting for the first question.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        isHost -> HostLiveContent(
+                            live = live,
+                            busy = state.busy,
+                            onCommand = viewModel::command,
+                            onTimeUp = { viewModel.refreshNow() },
+                            onTick = { questionId, seconds ->
+                                container.audio.playSfxOnce(
+                                    key = "tick:$roomId:${questionId.value}:$seconds",
+                                    cue = Sfx.TICK,
+                                    scope = AudioScope.MULTIPLAYER,
+                                )
+                            },
+                        )
+                        else -> PlayerLiveContent(
+                            live = live,
+                            pending = state.pending,
+                            onSubmit = { viewModel.submit(live.question.id, it) },
+                            onRetry = viewModel::retrySubmit,
+                            onTimeUp = { viewModel.refreshNow() },
+                            modifier = Modifier.weight(1f),
+                            externalActions = true,
+                            onDraftAnswer = { draftAnswer = it },
+                            onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.MULTIPLAYER) },
+                            onTick = { questionId, seconds ->
+                                container.audio.playSfxOnce(
+                                    key = "tick:$roomId:${questionId.value}:$seconds",
+                                    cue = Sfx.TICK,
+                                    scope = AudioScope.MULTIPLAYER,
+                                )
+                            },
+                            onPeekChange = { peekOption = it },
+                        )
+                    }
+                }
+                RoomStatus.ENDED -> {
+                    val results = state.results
+                    if (results == null) CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) else ResultsContent(results, isHost)
+                }
+            }
+            ErrorText(state.error)
+
+            when {
+                room.room.status == RoomStatus.ENDED ->
+                    HiveButton("Done", onClick = onLeft, modifier = Modifier.fillMaxWidth())
+                isHost -> {
                     HiveButton(
-                        text = "End session for everyone",
-                        onClick = { confirmEnd = true },
-                        enabled = !state.busy,
+                        text = "Leave for now",
+                        onClick = onLeft,
                         modifier = Modifier.fillMaxWidth(),
-                        style = HiveButtonStyle.DANGER,
+                        style = HiveButtonStyle.SECONDARY,
                     )
+                    Text(
+                        "The session stays open. Come back to it from the Sessions tab.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    // A live room has its own button for this.
+                    if (room.room.status == RoomStatus.LOBBY) {
+                        HiveButton(
+                            text = "End session for everyone",
+                            onClick = { confirmEnd = true },
+                            enabled = !state.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = HiveButtonStyle.DANGER,
+                        )
+                    }
                 }
+                !playerAnswering -> HiveButton(
+                    text = "Leave session",
+                    onClick = { confirmLeave = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = HiveButtonStyle.DANGER,
+                )
             }
-            else -> HiveButton(
-                text = "Leave session",
-                onClick = { confirmLeave = true },
-                modifier = Modifier.fillMaxWidth(),
-                style = HiveButtonStyle.DANGER,
-            )
         }
+
+        OptionPeekOverlay(peek = peekOption)
     }
 
     if (editing && room != null) {

@@ -38,6 +38,7 @@ import io.github.serogee.hive.data.server.OnlineFacts
 import io.github.serogee.hive.data.server.ServerState
 import io.github.serogee.hive.ui.common.AnswerInput
 import io.github.serogee.hive.ui.common.Caption
+import io.github.serogee.hive.ui.common.ChoiceLayout
 import io.github.serogee.hive.ui.common.ErrorText
 import io.github.serogee.hive.ui.common.GateNote
 import io.github.serogee.hive.ui.common.HiveButton
@@ -71,6 +72,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val answerColors = container.preferences.answerColors
         .stateIn(viewModelScope, SharingStarted.Eagerly, AnswerColorChoice.APP_HONEY)
     val answerInput = container.preferences.answerInput.stateIn(viewModelScope, SharingStarted.Eagerly, AnswerInput.CONFIRM)
+    val choiceLayout = container.preferences.choiceLayout.stateIn(viewModelScope, SharingStarted.Eagerly, ChoiceLayout.STACKED)
     val soundPreferences = container.preferences.soundPreferences
         .stateIn(viewModelScope, SharingStarted.Eagerly, SoundPreferences())
 
@@ -88,6 +90,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setAnswerColors(choice: AnswerColorChoice) = viewModelScope.launch { container.preferences.setAnswerColors(choice) }
 
     fun setAnswerInput(input: AnswerInput) = viewModelScope.launch { container.preferences.setAnswerInput(input) }
+
+    fun setChoiceLayout(layout: ChoiceLayout) = viewModelScope.launch { container.preferences.setChoiceLayout(layout) }
 
     fun setSoloSfx(enabled: Boolean) = viewModelScope.launch { container.preferences.setSoloSfx(enabled) }
 
@@ -165,6 +169,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val answerColors by viewModel.answerColors.collectAsStateWithLifecycle()
     val answerInput by viewModel.answerInput.collectAsStateWithLifecycle()
+    val choiceLayout by viewModel.choiceLayout.collectAsStateWithLifecycle()
     val sound by viewModel.soundPreferences.collectAsStateWithLifecycle()
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val serverStatus by viewModel.serverStatus.collectAsStateWithLifecycle()
@@ -176,6 +181,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 
     var showAnswerColors by rememberSaveable { mutableStateOf(false) }
     var showAnswerInput by rememberSaveable { mutableStateOf(false) }
+    var showChoiceLayout by rememberSaveable { mutableStateOf(false) }
     var showReset by rememberSaveable { mutableStateOf(false) }
     var showResetAccountConfirm by rememberSaveable { mutableStateOf(false) }
     var showUnsyncAll by rememberSaveable { mutableStateOf(false) }
@@ -205,6 +211,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 SettingsRow("Answer colours", answerColors.label) { showAnswerColors = true }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsRow("Answering", answerInput.label) { showAnswerInput = true }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsRow("Choice layout", choiceLayout.label) { showChoiceLayout = true }
             }
         }
 
@@ -309,6 +317,9 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
     if (showAnswerInput) {
         AnswerInputSheet(selected = answerInput, onSelect = viewModel::setAnswerInput, onDismiss = { showAnswerInput = false })
+    }
+    if (showChoiceLayout) {
+        ChoiceLayoutSheet(selected = choiceLayout, onSelect = viewModel::setChoiceLayout, onDismiss = { showChoiceLayout = false })
     }
     if (showUnsyncAll) {
         HiveDialog(

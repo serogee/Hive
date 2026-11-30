@@ -21,9 +21,16 @@ class ActivityStatsTest {
     private fun at(day: LocalDate) = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
 
     /** A finished review with [right] cards right. */
-    private fun review(day: LocalDate, right: Int): FinishedReview {
-        var attempt = Review.start("r-$day-$right", stack, ReviewSettings(ReviewMode.FLASHCARD), Random(1))
+    private fun review(day: LocalDate, right: Int, mode: ReviewMode = ReviewMode.QUIZ): FinishedReview {
+        var attempt = Review.start("r-$day-$right-$mode", stack, ReviewSettings(mode), Random(1))
         attempt.order.indices.forEach { attempt = Review.mark(attempt, gotIt = it < right) }
+        return FinishedReview(attempt, at(day))
+    }
+
+    /** A finished flashcard review completed via Next/Finish. */
+    private fun flashcardReview(day: LocalDate): FinishedReview {
+        var attempt = Review.start("fc-$day", stack, ReviewSettings(ReviewMode.FLASHCARD), Random(1))
+        repeat(attempt.order.size) { attempt = Review.advanceFlashcard(attempt) }
         return FinishedReview(attempt, at(day))
     }
 
@@ -132,5 +139,20 @@ class ActivityStatsTest {
         )
         assertEquals(2, stats.quizzesPlayed)
         assertEquals(75, stats.averagePercent)
+    }
+
+    @Test
+    fun `flashcard reviews extend the day streak without affecting average score`() {
+        val soloFlashcard = stats(reviews = listOf(flashcardReview(today)))
+        assertEquals(1, soloFlashcard.streakDays)
+        assertEquals(listOf(false, false, false, true, false, false, false), soloFlashcard.weekActive)
+        assertNull(soloFlashcard.averagePercent)
+
+        val withQuiz = stats(
+            reviews = listOf(flashcardReview(today)),
+            quizzes = listOf(quiz(today.minusDays(1), RoomRole.PLAYER, "q-1", correct = 2, questions = 4)),
+        )
+        assertEquals(2, withQuiz.streakDays)
+        assertEquals(50, withQuiz.averagePercent)
     }
 }

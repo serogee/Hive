@@ -105,6 +105,17 @@ object Review {
         return next(attempt.copy(outcomes = attempt.outcomes + (question.id.value to outcome)))
     }
 
+    /** Marks the current flashcard as reviewed (if not already marked) and moves to the next card. */
+    fun advanceFlashcard(attempt: ReviewAttempt): ReviewAttempt {
+        val question = attempt.current ?: return attempt
+        val updated = if (question.id.value in attempt.outcomes) {
+            attempt
+        } else {
+            attempt.copy(outcomes = attempt.outcomes + (question.id.value to Outcome.GOT_IT))
+        }
+        return next(updated)
+    }
+
     fun next(attempt: ReviewAttempt): ReviewAttempt = attempt.copy(position = (attempt.position + 1).coerceAtMost(attempt.order.size))
 
     /** Steps back to the previous card so the learner can inspect past answers. */

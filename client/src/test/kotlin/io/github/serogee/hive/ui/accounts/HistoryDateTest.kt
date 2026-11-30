@@ -1,7 +1,10 @@
 package io.github.serogee.hive.ui.accounts
 
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -32,5 +35,18 @@ class HistoryDateTest {
     @Test
     fun `older reviews show their date`() {
         assertEquals("Nov 22, 2026", label(today.minusDays(2), hour = 12))
+    }
+
+    @Test
+    fun `session dates include time for today and capitalized labels for older days`() {
+        val time = LocalTime.of(16, 15)
+        val todayAt = today.atTime(time).atZone(zone).toInstant().toEpochMilli()
+        val yesterdayAt = today.minusDays(1).atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        val olderAt = today.minusDays(3).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val expectedTime = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+
+        assertEquals("Today, $expectedTime", sessionDate(todayAt, zone, today))
+        assertEquals("Yesterday", sessionDate(yesterdayAt, zone, today))
+        assertEquals("Nov 21, 2026", sessionDate(olderAt, zone, today))
     }
 }

@@ -95,14 +95,14 @@ class ReviewViewModelTest {
 
         // Start a save that suspends mid-flight, then trigger abandon while another save is also queued.
         blockNextSave = true
-        vm.mark(true)
+        vm.advanceFlashcard()
         advanceUntilIdle()
         saveStarted.await()
 
         var abandonDone = false
         vm.abandon { abandonDone = true }
         // Additional edits after abandon must be ignored and never write back.
-        vm.mark(false)
+        vm.advanceFlashcard()
 
         releaseSave.complete(Unit)
         advanceUntilIdle()
@@ -151,7 +151,7 @@ class ReviewViewModelTest {
     }
 
     @Test
-    fun `flashcard review plays mark cues and plays only fanfare on the final card`() = runTest(dispatcher) {
+    fun `flashcard review plays next and finish fanfare once and ignores extra finish taps`() = runTest(dispatcher) {
         val dao = InMemoryReviewDao()
         val reviews = ReviewRepository(dao, now = { 1_000L })
         val stacks = StackRepository(NoOpStackDao())
@@ -164,17 +164,20 @@ class ReviewViewModelTest {
         val vm = ReviewViewModel(attempt.id, reviews, stacks, CoroutineScope(dispatcher), recorder)
         advanceUntilIdle()
 
-        vm.mark(false)
-        vm.mark(true)
+        vm.advanceFlashcard()
+        vm.advanceFlashcard()
+        // Extra Finish tap after completion must not crash or replay fanfare.
+        vm.advanceFlashcard()
         advanceUntilIdle()
 
         assertEquals(
             listOf(
-                Sfx.INCORRECT to AudioScope.SOLO,
+                Sfx.NEXT to AudioScope.SOLO,
                 Sfx.RESULTS_FANFARE to AudioScope.SOLO,
             ),
             recorder.cues,
         )
+        assertTrue(vm.attempt.value?.isFinished == true)
     }
 
     private class RecordingAudio : SoundCuePlayer {

@@ -22,6 +22,7 @@ import io.github.serogee.hive.ui.common.HeroCard
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
 import io.github.serogee.hive.ui.common.HiveDialog
+import io.github.serogee.hive.ui.common.PeekOption
 import io.github.serogee.hive.ui.common.SectionHeader
 import io.github.serogee.hive.ui.common.SleekCard
 import io.github.serogee.hive.ui.common.TagPill
@@ -94,10 +95,12 @@ fun PlayerAsyncContent(
     onSubmit: (Answer) -> Unit,
     onRetry: () -> Unit,
     onTimeUp: () -> Unit,
+    modifier: Modifier = Modifier,
     externalActions: Boolean = false,
     onDraftAnswer: (Answer?) -> Unit = {},
     onTap: () -> Unit = {},
     onTick: (QuestionId, Int) -> Unit = { _, _ -> },
+    onPeekChange: (PeekOption?) -> Unit = {},
 ) {
     val attempt = room.attempt
     val live = room.live
@@ -132,11 +135,13 @@ fun PlayerAsyncContent(
                 onSubmit = onSubmit,
                 onRetry = onRetry,
                 onTimeUp = onTimeUp,
+                modifier = modifier,
                 hostPaced = false,
                 externalActions = externalActions,
                 onDraftAnswer = onDraftAnswer,
                 onTap = onTap,
                 onTick = onTick,
+                onPeekChange = onPeekChange,
             )
             if (!externalActions) {
                 val last = live.question.number == live.questionCount

@@ -128,4 +128,38 @@ class ReviewTest {
         // Once finished early, every unanswered card is included so the user can retry them.
         assertEquals(stack.questions.drop(1).map { it.id }, finished.toRetry)
     }
+
+    @Test
+    fun flashcardAdvanceMarksEachCardReviewedAndFinishesOnLastCard() {
+        var attempt = Review.start("fc1", stack, ReviewSettings(mode = ReviewMode.FLASHCARD), Random(1))
+        assertEquals(0, attempt.answeredCount)
+
+        attempt = Review.advanceFlashcard(attempt)
+        assertEquals(1, attempt.position)
+        assertEquals(1, attempt.answeredCount)
+        assertEquals(Outcome.GOT_IT, attempt.outcomeOf(attempt.order.first()))
+        assertFalse(attempt.isFinished)
+
+        repeat(stack.questions.size - 1) { attempt = Review.advanceFlashcard(attempt) }
+        assertTrue(attempt.isFinished)
+        assertEquals(stack.questions.size, attempt.answeredCount)
+        assertEquals(stack.questions.size, attempt.correctCount)
+        assertEquals(emptyList(), attempt.toRetry)
+
+        // Advancing again after finishing is idempotent (e.g. double-tapping Finish).
+        assertEquals(attempt, Review.advanceFlashcard(attempt))
+    }
+
+    @Test
+    fun flashcardAdvancePreservesExistingOutcomeWhenSteppingBack() {
+        var attempt = Review.start("fc2", stack, ReviewSettings(mode = ReviewMode.FLASHCARD), Random(1))
+        val firstId = attempt.order.first()
+        attempt = Review.mark(attempt, gotIt = false)
+        attempt = Review.previous(attempt)
+        assertEquals(0, attempt.position)
+
+        attempt = Review.advanceFlashcard(attempt)
+        assertEquals(1, attempt.position)
+        assertEquals(Outcome.REVIEW_AGAIN, attempt.outcomeOf(firstId))
+    }
 }
