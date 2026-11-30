@@ -23,12 +23,34 @@ data class StackSummary(
     val questionCount: Int,
     val updatedAt: Long,
     val localOnly: Boolean = false,
+    /** Most recent timestamp the stack was edited, reviewed, hosted, or opened. */
+    val lastOpenedAt: Long = updatedAt,
 )
+
+/** Combines [stacks] with per-stack opened/hosted timestamps without altering sync [StackSummary.updatedAt]. */
+internal fun mergeStackActivity(
+    stacks: List<StackSummary>,
+    openedAt: Map<String, Long>,
+): List<StackSummary> = stacks.map { stack ->
+    val recorded = openedAt[stack.id.value] ?: 0L
+    val latest = maxOf(stack.lastOpenedAt, recorded)
+    if (latest == stack.lastOpenedAt) stack else stack.copy(lastOpenedAt = latest)
+}
 
 /** Stacks saved on this phone. Works without an account or a network. */
 class StackRepository(private val dao: StackDao, private val now: () -> Long = System::currentTimeMillis) {
     val stacks: Flow<List<StackSummary>> = dao.observeStacks().map { rows ->
-        rows.map { StackSummary(StackId(it.id), it.title, it.description, it.questionCount, it.updatedAt, it.localOnly) }
+        rows.map {
+            StackSummary(
+                id = StackId(it.id),
+                title = it.title,
+                description = it.description,
+                questionCount = it.questionCount,
+                updatedAt = it.updatedAt,
+                localOnly = it.localOnly,
+                lastOpenedAt = maxOf(it.updatedAt, it.lastReviewedAt),
+            )
+        }
     }
 
     fun observeLocalOnly(id: StackId): Flow<Boolean> = dao.observeStack(id.value).map { it?.localOnly == true }

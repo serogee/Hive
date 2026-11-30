@@ -118,6 +118,7 @@ fun HostSetupScreen(stackId: StackId, onEdit: () -> Unit, onSignIn: () -> Unit, 
 
     LaunchedEffect(state.created) {
         val created = state.created ?: return@LaunchedEffect
+        container.preferences.recordStackOpened(stackId)
         onCreated(created)
     }
 

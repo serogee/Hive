@@ -24,6 +24,7 @@ import io.github.serogee.hive.data.server.ServerState
 import io.github.serogee.hive.data.server.ServerStatus
 import io.github.serogee.hive.data.server.ServerTriggers
 import io.github.serogee.hive.data.stacks.StackRepository
+import io.github.serogee.hive.data.stacks.mergeStackActivity
 import io.github.serogee.hive.data.sync.ApiSyncRemote
 import io.github.serogee.hive.data.sync.RoomSyncLocal
 import io.github.serogee.hive.core.api.AccountProfile
@@ -127,7 +128,7 @@ class AppContainer(application: Application) {
     val preferredName = preferences.preferredName.kept()
     val joinedRoom = rooms.joinedRoom.kept()
     val hostedRooms = rooms.localHostedRooms.kept()
-    val stackList = stacks.stacks.kept()
+    val stackList = combine(stacks.stacks, preferences.stackLastOpened, ::mergeStackActivity).kept()
     val latestUnfinishedReview = reviews.latestUnfinished.kept()
     val ongoingReviews = reviews.ongoing.kept()
     val finishedReviews = reviews.finished.kept()

@@ -32,18 +32,22 @@ class StackRowTest {
     }
 
     @Test
-    fun `stack subtitle prefers trimmed description and falls back to edited date`() {
-        val updatedAt = today.minusDays(2).atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
-        val withDesc = StackSummary(
+    fun `stack subtitle always shows last opened date from lastOpenedAt`() {
+        val editedAt = today.minusDays(5).atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        val openedToday = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
+        val openedYesterday = today.minusDays(1).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val openedEarlier = today.minusDays(2).atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        val base = StackSummary(
             id = StackId("s1"),
             title = "Networking",
-            description = "  OSI layers and DNS  ",
+            description = "OSI layers and DNS",
             questionCount = 6,
-            updatedAt = updatedAt,
+            updatedAt = editedAt,
+            lastOpenedAt = openedToday,
         )
-        val withoutDesc = withDesc.copy(id = StackId("s2"), description = "   ")
 
-        assertEquals("OSI layers and DNS", stackSubtitle(withDesc, zone, today))
-        assertEquals("Edited Nov 28, 2026", stackSubtitle(withoutDesc, zone, today))
+        assertEquals("Last opened today", stackSubtitle(base, zone, today))
+        assertEquals("Last opened yesterday", stackSubtitle(base.copy(lastOpenedAt = openedYesterday), zone, today))
+        assertEquals("Last opened Nov 28, 2026", stackSubtitle(base.copy(lastOpenedAt = openedEarlier), zone, today))
     }
 }

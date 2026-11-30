@@ -117,7 +117,7 @@ fun HomeScreen(
         .filter { stack -> searchQuery.isBlank() || stack.title.contains(searchQuery, ignoreCase = true) }
         .let { list ->
             when (sortMode) {
-                SortMode.RECENT -> list.sortedByDescending { it.updatedAt }
+                SortMode.RECENT -> list.sortedByDescending { it.lastOpenedAt }
                 SortMode.TITLE -> list.sortedBy { it.title.lowercase() }
                 SortMode.QUESTIONS -> list.sortedByDescending { it.questionCount }
             }
