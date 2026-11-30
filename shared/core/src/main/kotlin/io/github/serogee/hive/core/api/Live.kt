@@ -2,6 +2,7 @@ package io.github.serogee.hive.core.api
 
 import io.github.serogee.hive.core.model.AdmissionPolicy
 import io.github.serogee.hive.core.model.Answer
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.Choice
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.Question
@@ -161,6 +162,7 @@ data class PlayerProgressView(
     val currentQuestion: Int?,
     val answeredCount: Int,
     val finished: Boolean,
+    val avatar: BeeAvatar? = null,
 )
 
 @Serializable
@@ -213,6 +215,7 @@ data class LeaderboardEntry(
     val totalTenths: Int = score * 10,
     /** Total answer time on correct answers, used to order equal scores. Null when unknown. */
     val answerTimeMillis: Long? = null,
+    val avatar: BeeAvatar? = null,
 )
 
 @Serializable

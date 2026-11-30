@@ -9,6 +9,7 @@ import io.github.serogee.hive.core.engine.Timing
 import io.github.serogee.hive.core.model.AccountId
 import io.github.serogee.hive.core.model.AdmissionPolicy
 import io.github.serogee.hive.core.model.Answer
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.Question
 import io.github.serogee.hive.core.model.QuestionId
@@ -45,6 +46,7 @@ data class RoomRecord(
     val shuffleChoices: Boolean = false,
     /** The most Players that can be in the room at one time, or null for no limit. */
     val maxPlayers: Int? = null,
+    val hostAvatar: BeeAvatar? = null,
 ) {
     val progress: Progress get() = Progress(status, questionIndex, questionOpen, questionOpenedAt)
 
@@ -73,6 +75,7 @@ data class RoomRecord(
         shuffleChoices = shuffleChoices,
         maxPlayers = maxPlayers,
         createdAt = createdAt,
+        hostAvatar = hostAvatar,
     )
 
     /**
@@ -115,8 +118,9 @@ data class ParticipantRecord(
     val joinedAt: Long,
     /** When the Player left the room, or null while they are in it. */
     val leftAt: Long? = null,
+    val avatar: BeeAvatar? = null,
 ) {
-    fun view() = ParticipantView(id, displayName, role, isGuest = accountId == null, left = leftAt != null)
+    fun view() = ParticipantView(id, displayName, role, isGuest = accountId == null, left = leftAt != null, avatar = avatar)
 }
 
 /** One accepted answer. A participant has at most one per question. */

@@ -34,10 +34,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.serogee.hive.core.api.Membership
+import io.github.serogee.hive.core.editor.StackValidation
 import io.github.serogee.hive.core.model.AdmissionPolicy
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.RevealPolicy
 import io.github.serogee.hive.core.model.RoomMode
-import io.github.serogee.hive.core.editor.StackValidation
 import io.github.serogee.hive.core.model.StackId
 import io.github.serogee.hive.core.model.StackSnapshot
 import io.github.serogee.hive.data.rooms.RoomOptions
@@ -74,14 +75,14 @@ class HostSetupViewModel(private val rooms: RoomRepository) : ViewModel() {
     private val _state = MutableStateFlow(HostSetupUiState())
     val state: StateFlow<HostSetupUiState> = _state.asStateFlow()
 
-    fun create(stack: StackSnapshot, options: RoomOptions, onPhone: Boolean, hostName: String) =
+    fun create(stack: StackSnapshot, options: RoomOptions, onPhone: Boolean, hostName: String, hostAvatar: BeeAvatar?) =
         viewModelScope.launch {
             _state.update { it.copy(creating = true, error = null) }
             try {
                 val membership = if (onPhone) {
-                    rooms.createLocalRoom(stack, options, hostName)
+                    rooms.createLocalRoom(stack, options, hostName, hostAvatar)
                 } else {
-                    rooms.createRoom(stack, options)
+                    rooms.createRoom(stack, options, hostAvatar)
                 }
                 _state.update { it.copy(creating = false, created = membership) }
             } catch (e: Exception) {
@@ -97,6 +98,8 @@ fun HostSetupScreen(stackId: StackId, onEdit: () -> Unit, onSignIn: () -> Unit, 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val session by container.session.collectAsStateWithLifecycle()
     val preferredName by container.preferredName.collectAsStateWithLifecycle()
+    val accountName by container.preferences.accountName.collectAsStateWithLifecycle(initialValue = null)
+    val currentCustomAvatar by container.currentCustomAvatar.collectAsStateWithLifecycle()
     var mode by rememberSaveable { mutableStateOf(RoomMode.DISCUSSION) }
     var admission by rememberSaveable { mutableStateOf(AdmissionPolicy.EVERYONE) }
     var onPhone by rememberSaveable { mutableStateOf(true) }
@@ -147,7 +150,9 @@ fun HostSetupScreen(stackId: StackId, onEdit: () -> Unit, onSignIn: () -> Unit, 
             return@Page
         }
 
-        val myName = session?.account?.displayName ?: preferredName?.takeIf { it.isNotBlank() }
+        val myName = session?.account?.let { acc ->
+            accountName?.takeIf { it.accountId == acc.id.value }?.name ?: acc.displayName
+        } ?: preferredName?.takeIf { it.isNotBlank() }
         SectionHeader(title = "Where to host")
         SleekCard {
             Choice(
@@ -271,7 +276,8 @@ fun HostSetupScreen(stackId: StackId, onEdit: () -> Unit, onSignIn: () -> Unit, 
                 val revealPolicy = if (revealAfterEach) RevealPolicy.AFTER_EACH_QUESTION else RevealPolicy.AT_END
                 val maxPlayers = (limit as? PlayerLimitInput.Limit)?.players
                 val options = RoomOptions(mode, effectiveAdmission, speedScoring, tiebreak, deadline, revealPolicy, shuffleQuestions, shuffleChoices, maxPlayers)
-                viewModel.create(stack, options, onPhone, name.trim())
+                val hostAvatar = if (onPhone && (!useMyName || myName == null)) BeeAvatar.fromName(name.trim()) else currentCustomAvatar
+                viewModel.create(stack, options, onPhone, name.trim(), hostAvatar)
             },
             enabled = !state.creating && limit != PlayerLimitInput.Invalid &&
                 (if (onPhone) name.isNotBlank() else session != null && gate == null),

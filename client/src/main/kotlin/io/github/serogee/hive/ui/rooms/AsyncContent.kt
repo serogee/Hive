@@ -1,5 +1,8 @@
 package io.github.serogee.hive.ui.rooms
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -10,15 +13,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.serogee.hive.core.api.HostCommand
 import io.github.serogee.hive.core.api.PlayerCommand
 import io.github.serogee.hive.core.api.RoomState
 import io.github.serogee.hive.core.model.Answer
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.QuestionId
 import io.github.serogee.hive.ui.common.Caption
 import io.github.serogee.hive.ui.common.HeroCard
+import io.github.serogee.hive.ui.common.HexBeeAvatar
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
 import io.github.serogee.hive.ui.common.HiveDialog
@@ -53,11 +59,23 @@ fun HostAsyncContent(room: RoomState, busy: Boolean, onCommand: (HostCommand) ->
             else -> "Question ${player.currentQuestion} of $questions, ${player.answeredCount} answered"
         }
         SleekCard {
-            Text(player.displayName, style = MaterialTheme.typography.titleMedium)
-            TagPill(
-                text = statusText,
-                selected = player.finished,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HexBeeAvatar(
+                    avatar = player.avatar ?: BeeAvatar.fromName(player.displayName),
+                    size = 36.dp,
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(player.displayName, style = MaterialTheme.typography.titleMedium)
+                    TagPill(
+                        text = statusText,
+                        selected = player.finished,
+                    )
+                }
+            }
         }
     }
 

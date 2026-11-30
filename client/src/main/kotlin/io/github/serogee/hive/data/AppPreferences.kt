@@ -9,6 +9,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import io.github.serogee.hive.BuildConfig
 import io.github.serogee.hive.audio.SoundPreferences
 import io.github.serogee.hive.core.api.HiveJson
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.RoomId
 import io.github.serogee.hive.core.model.StackId
@@ -65,6 +66,7 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
     override val session: Flow<UserSession?> = store.data.map { it.decode(SESSION, UserSession.serializer()) }
     val joinedRoom: Flow<SavedMembership?> = store.data.map { it.decode(JOINED_ROOM, SavedMembership.serializer()) }
     val preferredName: Flow<String?> = store.data.map { it[PREFERRED_NAME] }
+    val guestAvatar: Flow<BeeAvatar?> = store.data.map { it.decode(GUEST_AVATAR, BeeAvatar.serializer())?.sanitized() }
 
     /** Rooms whose "close it?" question waits until a time, by room ID. */
     val roomSnoozes: Flow<Map<String, Long>> = store.data.map { prefs ->
@@ -113,6 +115,14 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
     suspend fun setServerUrl(url: String) = store.edit { it[SERVER_URL] = url }
 
     suspend fun setPreferredName(name: String) = store.edit { it[PREFERRED_NAME] = name }
+
+    suspend fun setGuestAvatar(avatar: BeeAvatar?) = store.edit { prefs ->
+        if (avatar == null) {
+            prefs.remove(GUEST_AVATAR)
+        } else {
+            prefs[GUEST_AVATAR] = HiveJson.encodeToString(BeeAvatar.serializer(), avatar.sanitized())
+        }
+    }
 
     /** Finishes Welcome, so that the app opens to Home from now on. */
     suspend fun completeOnboarding() = store.edit { it[ONBOARDING_COMPLETED] = true }
@@ -176,6 +186,7 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
     suspend fun clearLocalUserData() = store.edit { prefs ->
         prefs.remove(JOINED_ROOM)
         prefs.remove(PREFERRED_NAME)
+        prefs.remove(GUEST_AVATAR)
         prefs.remove(HOST_TOKENS)
         prefs.remove(ROOM_SNOOZES)
     }
@@ -207,6 +218,7 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
         val SESSION = stringPreferencesKey("session")
         val JOINED_ROOM = stringPreferencesKey("joined_room")
         val PREFERRED_NAME = stringPreferencesKey("preferred_name")
+        val GUEST_AVATAR = stringPreferencesKey("guest_avatar")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val HOST_TOKENS = stringPreferencesKey("host_tokens")
         val SYNC_STATE = stringPreferencesKey("sync_state")

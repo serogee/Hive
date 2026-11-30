@@ -54,6 +54,7 @@ import io.github.serogee.hive.ui.common.Caption
 import io.github.serogee.hive.ui.common.CountBadge
 import io.github.serogee.hive.ui.common.GateNote
 import io.github.serogee.hive.ui.common.HeroCard
+import io.github.serogee.hive.ui.common.HexBeeAvatar
 import io.github.serogee.hive.ui.common.HexBadge
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
@@ -70,7 +71,6 @@ import io.github.serogee.hive.ui.common.ToggleRow
 import io.github.serogee.hive.ui.common.watchOnline
 import io.github.serogee.hive.ui.rooms.NEARBY_HELP
 import io.github.serogee.hive.ui.stacks.StackRow
-import io.github.serogee.hive.ui.theme.Graphite
 import io.github.serogee.hive.ui.theme.Honey
 import kotlinx.coroutines.launch
 
@@ -97,17 +97,14 @@ fun HomeScreen(
     val joined by container.joinedRoom.collectAsStateWithLifecycle()
     val loadedStacks by container.stackList.collectAsStateWithLifecycle()
     val ongoingReviews by container.ongoingReviews.collectAsStateWithLifecycle()
-    val preferredName by container.preferredName.collectAsStateWithLifecycle()
     val session by container.session.collectAsStateWithLifecycle()
-    val accountName by container.preferences.accountName.collectAsStateWithLifecycle(initialValue = null)
     val stacks = loadedStacks.orEmpty()
     val existingStackIds = stacks.map { it.id }.toSet()
     val activeReviews = ongoingReviews.orEmpty()
     var abandonId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val displayName = session?.account?.let { account ->
-        accountName?.takeIf { it.accountId == account.id.value }?.name ?: account.displayName
-    } ?: preferredName?.takeIf { it.isNotBlank() } ?: "Guest"
+    val displayName by container.currentDisplayName.collectAsStateWithLifecycle()
+    val currentAvatar by container.currentAvatar.collectAsStateWithLifecycle()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var sortMode by rememberSaveable { mutableStateOf(SortMode.RECENT) }
@@ -126,11 +123,10 @@ fun HomeScreen(
     LazyPage(
         title = displayName,
         leading = {
-            HexBadge(
-                text = displayName.take(1).uppercase(),
+            HexBeeAvatar(
+                avatar = currentAvatar,
                 size = 48.dp,
-                color = Honey,
-                contentColor = Graphite,
+                contentDescription = "$displayName's bee avatar",
             )
         },
     ) {

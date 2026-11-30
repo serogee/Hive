@@ -9,6 +9,9 @@ import io.github.serogee.hive.core.api.DemoLoginRequest
 import io.github.serogee.hive.core.api.HealthMode
 import io.github.serogee.hive.core.api.HiveJson
 import io.github.serogee.hive.core.api.Membership
+import io.github.serogee.hive.core.model.BeeAvatar
+import io.github.serogee.hive.core.model.BeeBody
+import io.github.serogee.hive.core.model.BeeHeadgear
 import io.github.serogee.hive.core.model.RoomMode
 import io.github.serogee.hive.core.sample.SampleStacks
 import io.github.serogee.hive.server.demo.DemoAccounts
@@ -59,10 +62,10 @@ class AccountProfileTest {
         setBody(DemoLoginRequest(username, DemoSeed.PASSWORD))
     }.body<AuthSession>().accessToken
 
-    private suspend fun HttpClient.rename(token: String, name: String) = put(ApiPaths.ACCOUNT_PROFILE) {
+    private suspend fun HttpClient.rename(token: String, name: String, avatar: BeeAvatar? = null) = put(ApiPaths.ACCOUNT_PROFILE) {
         bearerAuth(token)
         contentType(ContentType.Application.Json)
-        setBody(AccountProfile(name))
+        setBody(AccountProfile(name, avatar))
     }
 
     @Test
@@ -92,6 +95,27 @@ class AccountProfileTest {
             assertEquals(HttpStatusCode.BadRequest, client.rename(alex, name).status, name)
         }
         assertEquals(AccountProfile("Alex Rivera"), client.get(ApiPaths.ACCOUNT_PROFILE) { bearerAuth(alex) }.body())
+    }
+
+    @Test
+    fun aChosenAvatarIsSanitizedKeptAndUsedInSessions() = testApplication {
+        val client = client()
+        val alex = client.token("alex")
+        val rawAvatar = BeeAvatar(body = BeeBody.RISO, headgear = BeeHeadgear.CROWN, coat = 99, backdrop = -3)
+        val expected = rawAvatar.sanitized()
+
+        val saved = client.rename(alex, "Alex Rivera", rawAvatar)
+        assertEquals(AccountProfile("Alex Rivera", expected), saved.body())
+        assertEquals(AccountProfile("Alex Rivera", expected), client.get(ApiPaths.ACCOUNT_PROFILE) { bearerAuth(alex) }.body())
+        assertEquals(expected, client.get(ApiPaths.ME) { bearerAuth(alex) }.body<Account>().avatar)
+
+        val hosted: Membership = client.post(ApiPaths.ROOMS) {
+            bearerAuth(alex)
+            contentType(ContentType.Application.Json)
+            setBody(CreateRoomRequest(SampleStacks.networkingFundamentals, RoomMode.DISCUSSION))
+        }.body()
+        assertEquals(expected, hosted.room.hostAvatar)
+        assertEquals(expected, hosted.participant.avatar)
     }
 
     @Test

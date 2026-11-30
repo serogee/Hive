@@ -1,12 +1,14 @@
 package io.github.serogee.hive.core.engine
 
 import io.github.serogee.hive.core.api.LeaderboardEntry
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.ParticipantId
 
 data class RankedPlayer(
     val participantId: ParticipantId,
     val displayName: String,
     val isGuest: Boolean,
+    val avatar: BeeAvatar? = null,
 )
 
 data class GradedAnswer(
@@ -42,6 +44,7 @@ object Leaderboard {
                 speedBonusTenths = bonus,
                 totalTenths = points * 10 + bonus,
                 answerTimeMillis = if (correct.all { it.responseMillis != null }) correct.sumOf { it.responseMillis ?: 0 } else null,
+                avatar = player.avatar,
             )
         }
 

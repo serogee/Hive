@@ -36,7 +36,7 @@ class SqliteRoomStoreTest {
         val (roomId, token, closesAt) = DemoDatabase.open(dbPath).use { db ->
             db.write { connection ->
                 connection.createStatement().use {
-                    it.executeUpdate("INSERT INTO accounts VALUES ('account-host', 'host', 'x', 'Host')")
+                    it.executeUpdate("INSERT INTO accounts (id, username, password_hash, display_name) VALUES ('account-host', 'host', 'x', 'Host')")
                 }
             }
             val service = RoomService(SqliteRoomStore(db), requireAccountToHost = true)
@@ -61,7 +61,7 @@ class SqliteRoomStoreTest {
         val (roomId, token, before) = DemoDatabase.open(dbPath).use { db ->
             db.write { connection ->
                 connection.createStatement().use {
-                    it.executeUpdate("INSERT INTO accounts VALUES ('account-host', 'host', 'x', 'Host')")
+                    it.executeUpdate("INSERT INTO accounts (id, username, password_hash, display_name) VALUES ('account-host', 'host', 'x', 'Host')")
                 }
             }
             val service = RoomService(SqliteRoomStore(db), requireAccountToHost = true)
@@ -87,7 +87,7 @@ class SqliteRoomStoreTest {
         val roomId = DemoDatabase.open(dbPath).use { db ->
             db.write { connection ->
                 connection.createStatement().use {
-                    it.executeUpdate("INSERT INTO accounts VALUES ('account-host', 'host', 'x', 'Host')")
+                    it.executeUpdate("INSERT INTO accounts (id, username, password_hash, display_name) VALUES ('account-host', 'host', 'x', 'Host')")
                 }
             }
             val service = RoomService(SqliteRoomStore(db), requireAccountToHost = true)
@@ -128,7 +128,7 @@ class SqliteRoomStoreTest {
         val roomId = DemoDatabase.open(dbPath).use { db ->
             db.write { connection ->
                 connection.createStatement().use {
-                    it.executeUpdate("INSERT INTO accounts VALUES ('account-host', 'host', 'x', 'Host')")
+                    it.executeUpdate("INSERT INTO accounts (id, username, password_hash, display_name) VALUES ('account-host', 'host', 'x', 'Host')")
                 }
             }
             val service = RoomService(SqliteRoomStore(db), requireAccountToHost = true)
