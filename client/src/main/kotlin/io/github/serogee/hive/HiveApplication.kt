@@ -7,6 +7,7 @@ import io.github.serogee.hive.data.auth.ApiDemoAuth
 import io.github.serogee.hive.data.auth.AuthConfig
 import io.github.serogee.hive.data.auth.AuthRepository
 import io.github.serogee.hive.data.auth.GoogleIdTokens
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.RoomRole
 import io.github.serogee.hive.data.auth.SupabaseAuth
 import io.github.serogee.hive.data.history.QuizHistory
@@ -24,6 +25,7 @@ import io.github.serogee.hive.data.server.ServerState
 import io.github.serogee.hive.data.server.ServerStatus
 import io.github.serogee.hive.data.server.ServerTriggers
 import io.github.serogee.hive.data.stacks.StackRepository
+import io.github.serogee.hive.data.stacks.mergeStackActivity
 import io.github.serogee.hive.data.sync.ApiSyncRemote
 import io.github.serogee.hive.data.sync.RoomSyncLocal
 import io.github.serogee.hive.core.api.AccountProfile
@@ -92,13 +94,13 @@ class AppContainer(application: Application) {
     val reviews = ReviewRepository(database.reviews())
 
     /** Signed-in accounts only. Guests keep everything on this phone. */
-    /** The signed-in account's display name, on the server and every phone. */
+    /** The signed-in account's display name and bee avatar, on the server and every phone. */
     val profiles = ProfileSync(
         remote = object : ProfileRemote {
-            override suspend fun displayName() = api.accountProfile().displayName
+            override suspend fun profile() = api.accountProfile()
 
-            override suspend fun setDisplayName(name: String) {
-                api.setAccountProfile(AccountProfile(name))
+            override suspend fun setProfile(profile: AccountProfile) {
+                api.setAccountProfile(profile)
             }
         },
         store = preferences,
@@ -125,9 +127,29 @@ class AppContainer(application: Application) {
     // after a tab closes, so that a tab opens with its content. Null means not loaded yet.
     val session = auth.session.kept()
     val preferredName = preferences.preferredName.kept()
+    val guestAvatar = preferences.guestAvatar.kept()
+    val accountProfile = preferences.accountName.kept()
+
+    /** Effective display name for the current user (signed-in account or guest). */
+    val currentDisplayName: StateFlow<String> = combine(auth.session, preferences.accountName, preferences.preferredName) { s, saved, preferred ->
+        s?.account?.let { account -> saved?.takeIf { it.accountId == account.id.value }?.name ?: account.displayName }
+            ?: preferred?.takeIf { it.isNotBlank() }
+            ?: "Guest"
+    }.stateIn(appScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), "Guest")
+
+    /** Custom bee avatar saved for the current user, or null when using the name-seeded default. */
+    val currentCustomAvatar: StateFlow<BeeAvatar?> = combine(auth.session, preferences.accountName, preferences.guestAvatar) { s, saved, guest ->
+        s?.account?.let { account -> saved?.takeIf { it.accountId == account.id.value }?.avatar ?: account.avatar }
+            ?: guest
+    }.stateIn(appScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), null)
+
+    /** Effective bee avatar for the current user, falling back to [BeeAvatar.fromName]. */
+    val currentAvatar: StateFlow<BeeAvatar> = combine(currentDisplayName, currentCustomAvatar) { name, custom ->
+        custom ?: BeeAvatar.fromName(name)
+    }.stateIn(appScope, SharingStarted.WhileSubscribed(KEEP_MILLIS), BeeAvatar.fromName("Guest"))
     val joinedRoom = rooms.joinedRoom.kept()
     val hostedRooms = rooms.localHostedRooms.kept()
-    val stackList = stacks.stacks.kept()
+    val stackList = combine(stacks.stacks, preferences.stackLastOpened, ::mergeStackActivity).kept()
     val latestUnfinishedReview = reviews.latestUnfinished.kept()
     val ongoingReviews = reviews.ongoing.kept()
     val finishedReviews = reviews.finished.kept()
@@ -158,6 +180,22 @@ class AppContainer(application: Application) {
     suspend fun signOut(removeSyncedStacks: Boolean = false) {
         auth.signOut()
         forgetSignedOutAccount(removeSyncedStacks)
+    }
+
+    /**
+     * Deletes synced stacks, reviews, and quiz results on the server and signs out, without deleting
+     * the account itself. Keeps all local stacks, history, display name, and bee avatar on this phone,
+     * and leaves the saved profile on the server if the user signs back in later.
+     */
+    suspend fun unsyncAccountWithoutDeleting() {
+        val signedIn = auth.session.first()?.account
+        val saved = preferences.accountName.first()?.takeIf { it.accountId == signedIn?.id?.value }
+        val localName = saved?.name ?: signedIn?.displayName
+        val localAvatar = saved?.avatar ?: signedIn?.avatar
+        sync.deleteAccountData()
+        if (!localName.isNullOrBlank()) preferences.setPreferredName(localName)
+        if (localAvatar != null) preferences.setGuestAvatar(localAvatar)
+        signOut(removeSyncedStacks = false)
     }
 
     /**

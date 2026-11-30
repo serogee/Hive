@@ -5,6 +5,7 @@ import io.github.serogee.hive.core.engine.Progress
 import io.github.serogee.hive.core.model.AccountId
 import io.github.serogee.hive.core.model.AdmissionPolicy
 import io.github.serogee.hive.core.model.Answer
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.QuestionId
 import io.github.serogee.hive.core.model.RevealPolicy
@@ -71,7 +72,7 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
     override suspend fun updateSettings(room: RoomRecord) = db.write { connection ->
         connection.prepareStatement(
             "UPDATE rooms SET title = ?, admission = ?, stack_json = ?, deadline_at = ?, reveal_policy = ?, speed_scoring = ?, " +
-                "time_tiebreak = ?, shuffle_questions = ?, shuffle_choices = ?, max_players = ?, revision = ? WHERE id = ?",
+                "time_tiebreak = ?, shuffle_questions = ?, shuffle_choices = ?, max_players = ?, show_leaderboard_between_questions = ?, revision = ? WHERE id = ?",
         ).use {
             it.setString(1, room.title)
             it.setString(2, room.admission.name)
@@ -83,8 +84,9 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
             it.setInt(8, if (room.shuffleQuestions) 1 else 0)
             it.setInt(9, if (room.shuffleChoices) 1 else 0)
             if (room.maxPlayers != null) it.setInt(10, room.maxPlayers!!) else it.setNull(10, Types.INTEGER)
-            it.setLong(11, room.revision)
-            it.setString(12, room.id.value)
+            it.setInt(11, if (room.showLeaderboardBetweenQuestions) 1 else 0)
+            it.setLong(12, room.revision)
+            it.setString(13, room.id.value)
             it.executeUpdate()
         }
         Unit
@@ -227,8 +229,9 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
                 """
                 INSERT INTO rooms (id, code, title, host_name, host_account_id, mode, admission, status,
                     stack_json, created_at, deadline_at, revision, reveal_policy, question_index, question_open,
-                    question_opened_at, speed_scoring, time_tiebreak, shuffle_questions, shuffle_choices, max_players)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    question_opened_at, speed_scoring, time_tiebreak, shuffle_questions, shuffle_choices, max_players, host_avatar_json,
+                    show_leaderboard_between_questions)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).use {
                 it.setString(1, room.id.value)
@@ -252,6 +255,9 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
                 it.setInt(19, if (room.shuffleQuestions) 1 else 0)
                 it.setInt(20, if (room.shuffleChoices) 1 else 0)
                 if (room.maxPlayers != null) it.setInt(21, room.maxPlayers!!) else it.setNull(21, Types.INTEGER)
+                val hostAvatarJson = room.hostAvatar?.let { avatar -> HiveJson.encodeToString(BeeAvatar.serializer(), avatar) }
+                if (hostAvatarJson != null) it.setString(22, hostAvatarJson) else it.setNull(22, Types.VARCHAR)
+                it.setInt(23, if (room.showLeaderboardBetweenQuestions) 1 else 0)
                 it.executeUpdate()
             }
         }
@@ -259,8 +265,8 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
         fun insertParticipant(connection: Connection, participant: ParticipantRecord) {
             connection.prepareStatement(
                 """
-                INSERT INTO participants (id, room_id, display_name, role, account_id, token_hash, joined_at, left_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO participants (id, room_id, display_name, role, account_id, token_hash, joined_at, left_at, avatar_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).use {
                 it.setString(1, participant.id.value)
@@ -271,6 +277,8 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
                 it.setString(6, participant.tokenHash)
                 it.setLong(7, participant.joinedAt)
                 if (participant.leftAt != null) it.setLong(8, participant.leftAt!!) else it.setNull(8, Types.INTEGER)
+                val avatarJson = participant.avatar?.let { avatar -> HiveJson.encodeToString(BeeAvatar.serializer(), avatar) }
+                if (avatarJson != null) it.setString(9, avatarJson) else it.setNull(9, Types.VARCHAR)
                 it.executeUpdate()
             }
         }
@@ -364,6 +372,10 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
             shuffleQuestions = getInt("shuffle_questions") == 1,
             shuffleChoices = getInt("shuffle_choices") == 1,
             maxPlayers = getInt("max_players").takeUnless { wasNull() },
+            hostAvatar = getString("host_avatar_json")?.let {
+                runCatching { HiveJson.decodeFromString(BeeAvatar.serializer(), it).sanitized() }.getOrNull()
+            },
+            showLeaderboardBetweenQuestions = getInt("show_leaderboard_between_questions") == 1,
         )
 
         private fun ResultSet.toParticipant() = ParticipantRecord(
@@ -375,6 +387,9 @@ class SqliteRoomStore(private val db: DemoDatabase) : RoomStore {
             tokenHash = getString("token_hash"),
             joinedAt = getLong("joined_at"),
             leftAt = getLong("left_at").takeUnless { wasNull() },
+            avatar = getString("avatar_json")?.let {
+                runCatching { HiveJson.decodeFromString(BeeAvatar.serializer(), it).sanitized() }.getOrNull()
+            },
         )
     }
 }

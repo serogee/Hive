@@ -5,6 +5,7 @@ import io.github.serogee.hive.core.engine.Progress
 import io.github.serogee.hive.core.model.AccountId
 import io.github.serogee.hive.core.model.AdmissionPolicy
 import io.github.serogee.hive.core.model.Answer
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.QuestionId
 import io.github.serogee.hive.core.model.RevealPolicy
@@ -29,8 +30,9 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
             """
             INSERT INTO hive.rooms (id, code, title, host_name, host_account_id, mode, admission, status,
                 stack_json, created_at, deadline_at, revision, reveal_policy, question_index, question_open,
-                question_opened_at, speed_scoring, time_tiebreak, shuffle_questions, shuffle_choices, max_players)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                question_opened_at, speed_scoring, time_tiebreak, shuffle_questions, shuffle_choices, max_players, host_avatar_json,
+                show_leaderboard_between_questions)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             room.id.value,
             room.code,
@@ -53,6 +55,8 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
             room.shuffleQuestions,
             room.shuffleChoices,
             room.maxPlayers,
+            room.hostAvatar?.let { HiveJson.encodeToString(BeeAvatar.serializer(), it) },
+            room.showLeaderboardBetweenQuestions,
         )
         connection.insert(host)
     }
@@ -84,7 +88,7 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
     override suspend fun updateSettings(room: RoomRecord) = db.write { connection ->
         connection.update(
             "UPDATE hive.rooms SET title = ?, admission = ?, stack_json = ?, deadline_at = ?, reveal_policy = ?, speed_scoring = ?, " +
-                "time_tiebreak = ?, shuffle_questions = ?, shuffle_choices = ?, max_players = ?, revision = ? WHERE id = ?",
+                "time_tiebreak = ?, shuffle_questions = ?, shuffle_choices = ?, max_players = ?, show_leaderboard_between_questions = ?, revision = ? WHERE id = ?",
             room.title,
             room.admission.name,
             HiveJson.encodeToString(StackSnapshot.serializer(), room.stack),
@@ -95,6 +99,7 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
             room.shuffleQuestions,
             room.shuffleChoices,
             room.maxPlayers,
+            room.showLeaderboardBetweenQuestions,
             room.revision,
             room.id.value,
         )
@@ -220,8 +225,8 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
 
     private fun Connection.insert(participant: ParticipantRecord) = update(
         """
-        INSERT INTO hive.participants (id, room_id, display_name, role, account_id, token_hash, joined_at, left_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO hive.participants (id, room_id, display_name, role, account_id, token_hash, joined_at, left_at, avatar_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         participant.id.value,
         participant.roomId.value,
@@ -231,6 +236,7 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
         participant.tokenHash,
         participant.joinedAt,
         participant.leftAt,
+        participant.avatar?.let { HiveJson.encodeToString(BeeAvatar.serializer(), it) },
     )
 
     private fun Connection.setRevision(roomId: RoomId, revision: Long) =
@@ -285,6 +291,10 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
         shuffleQuestions = getBoolean("shuffle_questions"),
         shuffleChoices = getBoolean("shuffle_choices"),
         maxPlayers = getInt("max_players").takeUnless { wasNull() },
+        hostAvatar = getString("host_avatar_json")?.let {
+            runCatching { HiveJson.decodeFromString(BeeAvatar.serializer(), it).sanitized() }.getOrNull()
+        },
+        showLeaderboardBetweenQuestions = getBoolean("show_leaderboard_between_questions"),
     )
 
     private fun ResultSet.toParticipant() = ParticipantRecord(
@@ -296,6 +306,9 @@ class PostgresRoomStore(private val db: PostgresDatabase) : RoomStore {
         tokenHash = getString("token_hash"),
         joinedAt = getLong("joined_at"),
         leftAt = longOrNull("left_at"),
+        avatar = getString("avatar_json")?.let {
+            runCatching { HiveJson.decodeFromString(BeeAvatar.serializer(), it).sanitized() }.getOrNull()
+        },
     )
 
     private fun ResultSet.toSubmission() = SubmissionRecord(

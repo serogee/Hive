@@ -37,6 +37,7 @@ val HoneySoft = Color(0xFFFFF1C7)
 val Bad = Color(0xFFA3301B) // Wrong answers, errors, leave, delete, and end
 val BadSoft = Color(0xFFF8DDD6)
 val EmptyCell = Color(0xFFD9CFA8) // Progress cells that are not filled yet
+val OnlineGreen = Color(0xFF1F9D55) // Online session indicator dot in light mode
 
 // Wax and Graphite, dark. The background is pure black, which saves power on AMOLED screens.
 val Night = Color(0xFF000000)
@@ -51,6 +52,7 @@ val NightHoneySoft = Color(0xFF3A2F12)
 val NightBad = Color(0xFFFF9B85)
 val NightBadSoft = Color(0xFF45201A)
 val NightEmptyCell = Color(0xFF4A4430)
+val NightOnlineGreen = Color(0xFF34D375) // Online session indicator dot in dark mode
 
 /** Colors that differ between light and dark but have no Material role. */
 @Immutable
@@ -70,6 +72,8 @@ data class HiveColors(
     /** Borders of fields and switches that are not in use. */
     val quietBorder: Color,
     val emptyCell: Color,
+    /** Green status dot marking an online session. */
+    val onlineIndicator: Color,
 )
 
 internal val LightHiveColors = HiveColors(
@@ -82,6 +86,7 @@ internal val LightHiveColors = HiveColors(
     borderOnSolid = Graphite,
     quietBorder = WaxMuted,
     emptyCell = EmptyCell,
+    onlineIndicator = OnlineGreen,
 )
 
 internal val DarkHiveColors = HiveColors(
@@ -94,6 +99,7 @@ internal val DarkHiveColors = HiveColors(
     borderOnSolid = NightBorder,
     quietBorder = NightBorder,
     emptyCell = NightEmptyCell,
+    onlineIndicator = NightOnlineGreen,
 )
 
 private val LocalHiveColors = staticCompositionLocalOf { LightHiveColors }

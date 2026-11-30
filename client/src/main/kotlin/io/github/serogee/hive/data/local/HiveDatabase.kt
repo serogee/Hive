@@ -86,6 +86,7 @@ data class StackRow(
     val updatedAt: Long,
     val questionCount: Int,
     val localOnly: Boolean = false,
+    val lastReviewedAt: Long = 0L,
 )
 
 @Dao
@@ -93,7 +94,8 @@ interface StackDao {
     @Query(
         """
         SELECT stacks.id, stacks.title, stacks.description, stacks.updatedAt, stacks.localOnly,
-            (SELECT COUNT(*) FROM questions WHERE questions.stackId = stacks.id) AS questionCount
+            (SELECT COUNT(*) FROM questions WHERE questions.stackId = stacks.id) AS questionCount,
+            COALESCE((SELECT MAX(updatedAt) FROM review_attempts WHERE review_attempts.stackId = stacks.id), 0) AS lastReviewedAt
         FROM stacks ORDER BY stacks.updatedAt DESC
         """,
     )
@@ -224,7 +226,7 @@ interface ReviewDao {
         StackDeletionEntity::class,
         QuizResultEntity::class,
     ],
-    version = 10,
+    version = 12,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -234,6 +236,8 @@ interface ReviewDao {
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 11, to = 12),
     ],
 )
 abstract class HiveDatabase : RoomDatabase() {

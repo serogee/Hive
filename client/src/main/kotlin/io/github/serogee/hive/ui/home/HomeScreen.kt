@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
@@ -55,6 +54,7 @@ import io.github.serogee.hive.ui.common.Caption
 import io.github.serogee.hive.ui.common.CountBadge
 import io.github.serogee.hive.ui.common.GateNote
 import io.github.serogee.hive.ui.common.HeroCard
+import io.github.serogee.hive.ui.common.HexBeeAvatar
 import io.github.serogee.hive.ui.common.HexBadge
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
@@ -70,7 +70,7 @@ import io.github.serogee.hive.ui.common.SolidCard
 import io.github.serogee.hive.ui.common.ToggleRow
 import io.github.serogee.hive.ui.common.watchOnline
 import io.github.serogee.hive.ui.rooms.NEARBY_HELP
-import io.github.serogee.hive.ui.theme.Graphite
+import io.github.serogee.hive.ui.stacks.StackRow
 import io.github.serogee.hive.ui.theme.Honey
 import kotlinx.coroutines.launch
 
@@ -97,17 +97,14 @@ fun HomeScreen(
     val joined by container.joinedRoom.collectAsStateWithLifecycle()
     val loadedStacks by container.stackList.collectAsStateWithLifecycle()
     val ongoingReviews by container.ongoingReviews.collectAsStateWithLifecycle()
-    val preferredName by container.preferredName.collectAsStateWithLifecycle()
     val session by container.session.collectAsStateWithLifecycle()
-    val accountName by container.preferences.accountName.collectAsStateWithLifecycle(initialValue = null)
     val stacks = loadedStacks.orEmpty()
     val existingStackIds = stacks.map { it.id }.toSet()
     val activeReviews = ongoingReviews.orEmpty()
     var abandonId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val displayName = session?.account?.let { account ->
-        accountName?.takeIf { it.accountId == account.id.value }?.name ?: account.displayName
-    } ?: preferredName?.takeIf { it.isNotBlank() } ?: "Guest"
+    val displayName by container.currentDisplayName.collectAsStateWithLifecycle()
+    val currentAvatar by container.currentAvatar.collectAsStateWithLifecycle()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var sortMode by rememberSaveable { mutableStateOf(SortMode.RECENT) }
@@ -117,7 +114,7 @@ fun HomeScreen(
         .filter { stack -> searchQuery.isBlank() || stack.title.contains(searchQuery, ignoreCase = true) }
         .let { list ->
             when (sortMode) {
-                SortMode.RECENT -> list.sortedByDescending { it.updatedAt }
+                SortMode.RECENT -> list.sortedByDescending { it.lastOpenedAt }
                 SortMode.TITLE -> list.sortedBy { it.title.lowercase() }
                 SortMode.QUESTIONS -> list.sortedByDescending { it.questionCount }
             }
@@ -126,11 +123,10 @@ fun HomeScreen(
     LazyPage(
         title = displayName,
         leading = {
-            HexBadge(
-                text = displayName.take(1).uppercase(),
+            HexBeeAvatar(
+                avatar = currentAvatar,
                 size = 48.dp,
-                color = Honey,
-                contentColor = Graphite,
+                contentDescription = "$displayName's bee avatar",
             )
         },
     ) {
@@ -320,16 +316,13 @@ fun HomeScreen(
                 )
             }
         } else {
-            // Render recent stacks as cards:
-            // [Icon]  Title
-            //         X Questions
-            items(filteredStacks, key = { it.id.value }) { stack ->
-                HomeCard(
-                    icon = Icons.Outlined.Layers,
-                    title = stack.title.ifBlank { "Untitled stack" },
-                    subtitle = if (stack.questionCount == 1) "1 Question" else "${stack.questionCount} Questions",
-                    unsynced = session != null && stack.localOnly,
+            itemsIndexed(filteredStacks, key = { _, it -> it.id.value }) { index, stack ->
+                StackRow(
+                    stack = stack,
                     onClick = { onOpenStack(stack.id) },
+                    showUnsynced = session != null,
+                    showDivider = index < filteredStacks.lastIndex,
+                    compact = true,
                 )
             }
         }

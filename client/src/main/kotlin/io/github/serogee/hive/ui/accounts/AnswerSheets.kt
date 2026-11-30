@@ -1,7 +1,10 @@
 package io.github.serogee.hive.ui.accounts
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -27,11 +31,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.serogee.hive.ui.common.AnswerInput
+import io.github.serogee.hive.ui.common.ChoiceLayout
 import io.github.serogee.hive.ui.common.VerdictTag
 import io.github.serogee.hive.ui.theme.AnswerColorChoice
 import io.github.serogee.hive.ui.theme.Honey
 import io.github.serogee.hive.ui.theme.SheetShape
 import io.github.serogee.hive.ui.theme.colors
+import io.github.serogee.hive.ui.theme.hiveColors
 
 /** Chooses the colors of right and wrong answers, with an example of each choice. */
 @Composable
@@ -62,6 +68,51 @@ fun AnswerInputSheet(
     OptionsSheet("Answering", "For the choices in quiz review and live questions.", onDismiss) {
         AnswerInput.entries.forEach { input ->
             OptionCard(input.label, input.note, selected = input == selected, onClick = { onSelect(input) })
+        }
+    }
+}
+
+/** Chooses whether Multiple choice and True or False options stack or form two columns. */
+@Composable
+fun ChoiceLayoutSheet(
+    selected: ChoiceLayout,
+    onSelect: (ChoiceLayout) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    OptionsSheet(
+        title = "Choice layout",
+        note = "For Multiple choice and True or False in quiz review and live questions. Does not apply to flashcards.",
+        onDismiss = onDismiss,
+    ) {
+        ChoiceLayout.entries.forEach { layout ->
+            OptionCard(layout.label, layout.note, selected = layout == selected, onClick = { onSelect(layout) }) {
+                ChoiceLayoutPreview(layout)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceLayoutPreview(layout: ChoiceLayout) {
+    val barShape = RoundedCornerShape(5.dp)
+    val accentBg = MaterialTheme.colorScheme.primaryContainer
+    val accentBorder = MaterialTheme.hiveColors.border
+    val idleBg = MaterialTheme.colorScheme.background
+    val idleBorder = MaterialTheme.colorScheme.outline
+    when (layout) {
+        ChoiceLayout.STACKED -> Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.fillMaxWidth().height(12.dp).clip(barShape).background(accentBg).border(1.5.dp, accentBorder, barShape))
+            Box(Modifier.fillMaxWidth().height(12.dp).clip(barShape).background(idleBg).border(1.5.dp, idleBorder, barShape))
+        }
+        ChoiceLayout.TWO_COLUMNS -> Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.weight(1f).height(18.dp).clip(barShape).background(accentBg).border(1.5.dp, accentBorder, barShape))
+                Box(Modifier.weight(1f).height(18.dp).clip(barShape).background(idleBg).border(1.5.dp, idleBorder, barShape))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.weight(1f).height(18.dp).clip(barShape).background(idleBg).border(1.5.dp, idleBorder, barShape))
+                Box(Modifier.weight(1f).height(18.dp).clip(barShape).background(idleBg).border(1.5.dp, idleBorder, barShape))
+            }
         }
     }
 }

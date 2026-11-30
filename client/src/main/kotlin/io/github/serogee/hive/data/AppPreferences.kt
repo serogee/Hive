@@ -9,8 +9,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import io.github.serogee.hive.BuildConfig
 import io.github.serogee.hive.audio.SoundPreferences
 import io.github.serogee.hive.core.api.HiveJson
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.RoomId
+import io.github.serogee.hive.core.model.StackId
 import io.github.serogee.hive.data.auth.SessionStore
 import io.github.serogee.hive.data.auth.UserSession
 import io.github.serogee.hive.data.sync.AccountNameStore
@@ -18,6 +20,7 @@ import io.github.serogee.hive.data.sync.SavedAccountName
 import io.github.serogee.hive.data.sync.SyncState
 import io.github.serogee.hive.data.sync.SyncStateStore
 import io.github.serogee.hive.ui.common.AnswerInput
+import io.github.serogee.hive.ui.common.ChoiceLayout
 import io.github.serogee.hive.ui.theme.AnswerColorChoice
 import io.github.serogee.hive.ui.theme.ThemePreference
 import kotlinx.coroutines.flow.Flow
@@ -58,14 +61,21 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
     }
     val answerColors: Flow<AnswerColorChoice> = store.data.map { AnswerColorChoice.of(it[ANSWER_COLORS]) }
     val answerInput: Flow<AnswerInput> = store.data.map { AnswerInput.of(it[ANSWER_INPUT]) }
+    val choiceLayout: Flow<ChoiceLayout> = store.data.map { ChoiceLayout.of(it[CHOICE_LAYOUT]) }
     val soundPreferences: Flow<SoundPreferences> = store.data.map { it.soundPreferences() }
     override val session: Flow<UserSession?> = store.data.map { it.decode(SESSION, UserSession.serializer()) }
     val joinedRoom: Flow<SavedMembership?> = store.data.map { it.decode(JOINED_ROOM, SavedMembership.serializer()) }
     val preferredName: Flow<String?> = store.data.map { it[PREFERRED_NAME] }
+    val guestAvatar: Flow<BeeAvatar?> = store.data.map { it.decode(GUEST_AVATAR, BeeAvatar.serializer())?.sanitized() }
 
     /** Rooms whose "close it?" question waits until a time, by room ID. */
     val roomSnoozes: Flow<Map<String, Long>> = store.data.map { prefs ->
         prefs.decode(ROOM_SNOOZES, MapSerializer(String.serializer(), Long.serializer())).orEmpty()
+    }
+
+    /** Most recent timestamp each stack was opened, reviewed, or hosted on this phone, by stack ID. */
+    val stackLastOpened: Flow<Map<String, Long>> = store.data.map { prefs ->
+        prefs.decode(STACK_LAST_OPENED, MapSerializer(String.serializer(), Long.serializer())).orEmpty()
     }
 
     /** The signed-in account's display name, which can differ from the name of the sign-in. */
@@ -106,6 +116,14 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
 
     suspend fun setPreferredName(name: String) = store.edit { it[PREFERRED_NAME] = name }
 
+    suspend fun setGuestAvatar(avatar: BeeAvatar?) = store.edit { prefs ->
+        if (avatar == null) {
+            prefs.remove(GUEST_AVATAR)
+        } else {
+            prefs[GUEST_AVATAR] = HiveJson.encodeToString(BeeAvatar.serializer(), avatar.sanitized())
+        }
+    }
+
     /** Finishes Welcome, so that the app opens to Home from now on. */
     suspend fun completeOnboarding() = store.edit { it[ONBOARDING_COMPLETED] = true }
 
@@ -127,9 +145,19 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
         prefs[ROOM_SNOOZES] = HiveJson.encodeToString(serializer, snoozes)
     }
 
+    /** Records that [stackId] was opened, reviewed, or hosted at [at], keeping the latest timestamp. */
+    suspend fun recordStackOpened(stackId: StackId, at: Long = System.currentTimeMillis()) = store.edit { prefs ->
+        val serializer = MapSerializer(String.serializer(), Long.serializer())
+        val existing = prefs.decode(STACK_LAST_OPENED, serializer).orEmpty()
+        val latest = maxOf(existing[stackId.value] ?: 0L, at)
+        prefs[STACK_LAST_OPENED] = HiveJson.encodeToString(serializer, existing + (stackId.value to latest))
+    }
+
     suspend fun setAnswerColors(choice: AnswerColorChoice) = store.edit { it[ANSWER_COLORS] = choice.name }
 
     suspend fun setAnswerInput(input: AnswerInput) = store.edit { it[ANSWER_INPUT] = input.name }
+
+    suspend fun setChoiceLayout(layout: ChoiceLayout) = store.edit { it[CHOICE_LAYOUT] = layout.name }
 
     suspend fun setSoloSfx(enabled: Boolean) = store.edit { it[SOLO_SFX] = enabled }
 
@@ -158,6 +186,7 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
     suspend fun clearLocalUserData() = store.edit { prefs ->
         prefs.remove(JOINED_ROOM)
         prefs.remove(PREFERRED_NAME)
+        prefs.remove(GUEST_AVATAR)
         prefs.remove(HOST_TOKENS)
         prefs.remove(ROOM_SNOOZES)
     }
@@ -181,6 +210,7 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
         val THEME = stringPreferencesKey("theme")
         val ANSWER_COLORS = stringPreferencesKey("answer_colors")
         val ANSWER_INPUT = stringPreferencesKey("answer_input")
+        val CHOICE_LAYOUT = stringPreferencesKey("choice_layout")
         val SOLO_SFX = booleanPreferencesKey("solo_sfx")
         val SOLO_MUSIC = booleanPreferencesKey("solo_music")
         val MULTI_SFX = booleanPreferencesKey("multi_sfx")
@@ -188,11 +218,13 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
         val SESSION = stringPreferencesKey("session")
         val JOINED_ROOM = stringPreferencesKey("joined_room")
         val PREFERRED_NAME = stringPreferencesKey("preferred_name")
+        val GUEST_AVATAR = stringPreferencesKey("guest_avatar")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val HOST_TOKENS = stringPreferencesKey("host_tokens")
         val SYNC_STATE = stringPreferencesKey("sync_state")
         val INCLUDE_PRERELEASES = booleanPreferencesKey("include_prereleases")
         val ROOM_SNOOZES = stringPreferencesKey("room_snoozes")
+        val STACK_LAST_OPENED = stringPreferencesKey("stack_last_opened")
         val ACCOUNT_NAME = stringPreferencesKey("account_name")
     }
 }

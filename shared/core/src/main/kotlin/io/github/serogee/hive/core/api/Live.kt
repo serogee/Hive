@@ -2,6 +2,7 @@ package io.github.serogee.hive.core.api
 
 import io.github.serogee.hive.core.model.AdmissionPolicy
 import io.github.serogee.hive.core.model.Answer
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.Choice
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.Question
@@ -122,6 +123,8 @@ sealed interface HostCommand {
         val maxPlayers: Int? = null,
         /** Removes the Player limit. A Host app without this setting never sends it, so the limit stays. */
         val clearMaxPlayers: Boolean = false,
+        /** Null keeps the current setting. */
+        val showLeaderboardBetweenQuestions: Boolean? = null,
     ) : HostCommand
 
     /** Ends the room for everyone. Accepted answers are kept. */
@@ -161,6 +164,31 @@ data class PlayerProgressView(
     val currentQuestion: Int?,
     val answeredCount: Int,
     val finished: Boolean,
+    val avatar: BeeAvatar? = null,
+    val correctCount: Int = 0,
+    val score: Int = 0,
+    val speedBonusTenths: Int = 0,
+    val totalTenths: Int = score * 10,
+    val rank: Int = 0,
+)
+
+/** One Player's live standing between questions in a Discussion room. */
+@Serializable
+data class StandingsEntry(
+    val participantId: ParticipantId,
+    val displayName: String,
+    val isGuest: Boolean,
+    val score: Int,
+    val rank: Int,
+    val correctCount: Int,
+    val answeredCount: Int,
+    val speedBonusTenths: Int = 0,
+    val totalTenths: Int = score * 10,
+    /** Rank before the current question, or null on the first question. */
+    val previousRank: Int? = null,
+    /** Points (including speed bonus, in tenths) earned on the current question. */
+    val lastPointsTenths: Int = 0,
+    val avatar: BeeAvatar? = null,
 )
 
 @Serializable
@@ -196,6 +224,8 @@ data class LiveQuestion(
     /** Sent to the Host, and to Players when the reveal policy allows it. */
     val correctAnswer: Answer? = null,
     val explanation: String? = null,
+    /** Live standings once a Discussion question closes. Sent to the Host, and to Players when enabled and answers reveal after each question. */
+    val standings: List<StandingsEntry> = emptyList(),
 )
 
 @Serializable
@@ -213,6 +243,8 @@ data class LeaderboardEntry(
     val totalTenths: Int = score * 10,
     /** Total answer time on correct answers, used to order equal scores. Null when unknown. */
     val answerTimeMillis: Long? = null,
+    val avatar: BeeAvatar? = null,
+    val answeredCount: Int = correctCount,
 )
 
 @Serializable

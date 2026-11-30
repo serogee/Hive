@@ -98,7 +98,7 @@ class DemoDatabase private constructor(private val connection: Connection) : Aut
             }
         }
 
-        const val SCHEMA_VERSION = 8
+        const val SCHEMA_VERSION = 10
 
         private val SCHEMA = listOf(
             """
@@ -106,7 +106,8 @@ class DemoDatabase private constructor(private val connection: Connection) : Aut
                 id TEXT PRIMARY KEY,
                 username TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
-                display_name TEXT NOT NULL
+                display_name TEXT NOT NULL,
+                avatar_json TEXT
             )
             """,
             """
@@ -138,7 +139,9 @@ class DemoDatabase private constructor(private val connection: Connection) : Aut
                 time_tiebreak INTEGER NOT NULL,
                 shuffle_questions INTEGER NOT NULL DEFAULT 0,
                 shuffle_choices INTEGER NOT NULL DEFAULT 0,
-                max_players INTEGER
+                max_players INTEGER,
+                host_avatar_json TEXT,
+                show_leaderboard_between_questions INTEGER NOT NULL DEFAULT 1
             )
             """,
             """
@@ -150,7 +153,8 @@ class DemoDatabase private constructor(private val connection: Connection) : Aut
                 account_id TEXT REFERENCES accounts(id),
                 token_hash TEXT NOT NULL,
                 joined_at INTEGER NOT NULL,
-                left_at INTEGER
+                left_at INTEGER,
+                avatar_json TEXT
             )
             """,
             "CREATE INDEX IF NOT EXISTS participants_by_room ON participants(room_id)",

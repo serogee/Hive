@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,8 @@ fun StackDetailsScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmUnsync by rememberSaveable { mutableStateOf(false) }
     var reviewSetup by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(stackId) { container.preferences.recordStackOpened(stackId) }
 
     val stack = draft
     Page(

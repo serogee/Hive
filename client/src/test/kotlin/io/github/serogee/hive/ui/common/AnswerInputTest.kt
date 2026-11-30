@@ -34,4 +34,11 @@ class AnswerInputTest {
         assertTrue(taps.locksIn("b", 2_200))
         assertFalse(taps.locksIn("b", 2_300), "a third tap starts over")
     }
+
+    @Test
+    fun `Stacked is the default choice layout`() {
+        assertEquals(ChoiceLayout.STACKED, ChoiceLayout.of(null))
+        assertEquals(ChoiceLayout.STACKED, ChoiceLayout.of("UNKNOWN"))
+        ChoiceLayout.entries.forEach { assertEquals(it, ChoiceLayout.of(it.name)) }
+    }
 }

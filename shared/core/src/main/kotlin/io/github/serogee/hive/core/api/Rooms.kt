@@ -1,6 +1,7 @@
 package io.github.serogee.hive.core.api
 
 import io.github.serogee.hive.core.model.AdmissionPolicy
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.RevealPolicy
 import io.github.serogee.hive.core.model.RoomId
@@ -31,6 +32,10 @@ data class CreateRoomRequest(
     val shuffleChoices: Boolean = false,
     /** The most Players that can be in the session at one time, from 2 to 500. Null for no limit. */
     val maxPlayers: Int? = null,
+    /** Host's bee avatar when creating a room as a guest or overriding the account default. */
+    val hostAvatar: BeeAvatar? = null,
+    /** Shows live standings between questions in Discussion mode when answers reveal after each question. */
+    val showLeaderboardBetweenQuestions: Boolean = true,
 )
 
 /** What anyone with the room code may see before joining. It contains no answers. */
@@ -56,6 +61,8 @@ data class RoomSummary(
     val acceptsAccounts: Boolean = true,
     /** Epoch milliseconds when the Host created the room. Null from servers that do not say. */
     val createdAt: Long? = null,
+    val hostAvatar: BeeAvatar? = null,
+    val showLeaderboardBetweenQuestions: Boolean = true,
 )
 
 @Serializable
@@ -66,6 +73,7 @@ data class ParticipantView(
     val isGuest: Boolean,
     /** True after the Player left the room. Their answers still count. */
     val left: Boolean = false,
+    val avatar: BeeAvatar? = null,
 )
 
 @Serializable
@@ -75,6 +83,8 @@ data class JoinRoomRequest(
     val asGuest: Boolean,
     /** Leave the account's current room first. Without it, joining a second room fails. */
     val leaveOtherRoom: Boolean = false,
+    /** Guest's bee avatar. Signed-in Players use their account profile avatar unless omitted. */
+    val avatar: BeeAvatar? = null,
 )
 
 /** Returned when a room is created or joined. Keep [participantToken] to reconnect. */

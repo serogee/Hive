@@ -1,7 +1,9 @@
 package io.github.serogee.hive.ui.rooms
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -13,18 +15,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.serogee.hive.core.api.Account
 import io.github.serogee.hive.core.api.ErrorCode
-import io.github.serogee.hive.core.engine.PlayerLimit
 import io.github.serogee.hive.core.api.Membership
 import io.github.serogee.hive.core.api.RoomSummary
+import io.github.serogee.hive.core.engine.PlayerLimit
 import io.github.serogee.hive.core.model.AdmissionPolicy
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.RoomStatus
 import io.github.serogee.hive.data.auth.AuthRepository
 import io.github.serogee.hive.data.remote.ApiException
@@ -36,6 +41,7 @@ import io.github.serogee.hive.ui.common.ErrorText
 import io.github.serogee.hive.ui.common.GateNote
 import io.github.serogee.hive.ui.common.Gated
 import io.github.serogee.hive.ui.common.HeroCard
+import io.github.serogee.hive.ui.common.HexBeeAvatar
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
 import io.github.serogee.hive.ui.common.HiveDialog
@@ -98,38 +104,41 @@ class SessionEntryViewModel(
         }
     }
 
-    private var pendingJoin: Pair<String?, Boolean>? = null
+    private data class JoinAttempt(val displayName: String?, val asGuest: Boolean, val avatar: BeeAvatar?)
+
+    private var pendingJoin: JoinAttempt? = null
 
     /** The last join, which Try again repeats when the session was full. */
-    private var lastJoin: Pair<String?, Boolean>? = null
+    private var lastJoin: JoinAttempt? = null
 
     fun retryJoin() {
-        val (name, asGuest) = lastJoin ?: return
-        join(name, asGuest)
+        val attempt = lastJoin ?: return
+        join(attempt.displayName, attempt.asGuest, avatar = attempt.avatar)
     }
 
     /**
      * Joins the room. A Player is in one room at a time, so when this device or account is already in
      * another room, the Player first confirms leaving it.
      */
-    fun join(displayName: String?, asGuest: Boolean, leaveOtherRoom: Boolean = false) {
+    fun join(displayName: String?, asGuest: Boolean, leaveOtherRoom: Boolean = false, avatar: BeeAvatar? = null) {
         val room = _state.value.room ?: return
         viewModelScope.launch {
             _state.update { it.copy(joining = true, error = null, confirmLeave = null, full = null) }
-            lastJoin = displayName to asGuest
+            val attempt = JoinAttempt(displayName, asGuest, avatar)
+            lastJoin = attempt
             if (!leaveOtherRoom) {
                 rooms.otherJoinedRoom(room.id)?.let { other ->
-                    pendingJoin = displayName to asGuest
+                    pendingJoin = attempt
                     _state.update { it.copy(joining = false, confirmLeave = "You are in ${other.roomTitle}. Leave it to join ${room.title}?") }
                     return@launch
                 }
             }
             try {
-                val membership = rooms.join(room, displayName, asGuest, hostAddress, leaveOtherRoom)
+                val membership = rooms.join(room, displayName, asGuest, hostAddress, leaveOtherRoom, avatar)
                 _state.update { it.copy(joining = false, joined = membership) }
             } catch (e: ApiException) {
                 if (e.error.code == ErrorCode.ALREADY_IN_ROOM) {
-                    pendingJoin = displayName to asGuest
+                    pendingJoin = attempt
                     _state.update { it.copy(joining = false, confirmLeave = e.error.message) }
                 } else if (e.error.code == ErrorCode.FORBIDDEN && PlayerLimit.isFullMessage(e.error.message)) {
                     _state.update { it.copy(joining = false, full = e.error.message) }
@@ -143,8 +152,8 @@ class SessionEntryViewModel(
     }
 
     fun confirmLeave() {
-        val (name, asGuest) = pendingJoin ?: return
-        join(name, asGuest, leaveOtherRoom = true)
+        val attempt = pendingJoin ?: return
+        join(attempt.displayName, attempt.asGuest, leaveOtherRoom = true, avatar = attempt.avatar)
     }
 
     fun cancelLeave() = _state.update { it.copy(confirmLeave = null) }
@@ -159,6 +168,8 @@ fun SessionEntryScreen(code: String, hostAddress: String?, onJoined: (Membership
     val state by viewModel.state.collectAsStateWithLifecycle()
     val account by viewModel.account.collectAsStateWithLifecycle()
     val preferredName by viewModel.preferredName.collectAsStateWithLifecycle()
+    val accountName by container.preferences.accountName.collectAsStateWithLifecycle(initialValue = null)
+    val currentCustomAvatar by container.currentCustomAvatar.collectAsStateWithLifecycle()
     val online = watchOnline()
     var typedName by rememberSaveable { mutableStateOf("") }
     var useMyName by rememberSaveable { mutableStateOf(true) }
@@ -205,15 +216,37 @@ fun SessionEntryScreen(code: String, hostAddress: String?, onJoined: (Membership
                     Text("This session is hosted on a phone, so everyone joins as a guest.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
 
+                val accountDisplayName = account?.let { acc ->
+                    accountName?.takeIf { it.accountId == acc.id.value }?.name ?: acc.displayName
+                }
                 if (guestsAllowed) {
-                    val myName = account?.displayName ?: preferredName?.takeIf { it.isNotBlank() }
+                    val myName = accountDisplayName ?: preferredName?.takeIf { it.isNotBlank() }
                     val name = myName?.takeIf { useMyName } ?: typedName
+                    val guestAvatar = if (useMyName && myName != null) {
+                        currentCustomAvatar ?: BeeAvatar.fromName(name)
+                    } else {
+                        BeeAvatar.fromName(name.ifBlank { "Guest" })
+                    }
                     SleekCard {
-                        Caption("Join as guest")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            HexBeeAvatar(avatar = guestAvatar, size = 40.dp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Caption("Join as guest")
+                                Text(
+                                    text = name.ifBlank { "Type a name to preview your bee" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         NameField("Your name in this session", typedName, { typedName = it }, myName, useMyName) { useMyName = it }
                         HiveButton(
                             text = "Join as guest",
-                            onClick = { viewModel.join(name, asGuest = true) },
+                            onClick = { viewModel.join(name, asGuest = true, avatar = guestAvatar) },
                             enabled = !state.joining && name.isNotBlank(),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -225,8 +258,8 @@ fun SessionEntryScreen(code: String, hostAddress: String?, onJoined: (Membership
                     Gated(online.accountGate()) { enabled ->
                         if (signedIn != null) {
                             HiveButton(
-                                text = "Join as ${signedIn.displayName}",
-                                onClick = { viewModel.join(null, asGuest = false) },
+                                text = "Join as ${accountDisplayName ?: signedIn.displayName}",
+                                onClick = { viewModel.join(null, asGuest = false, avatar = currentCustomAvatar) },
                                 enabled = enabled && !state.joining,
                                 modifier = Modifier.fillMaxWidth(),
                                 style = HiveButtonStyle.SECONDARY,
@@ -303,8 +336,21 @@ fun RoomSummaryCard(room: RoomSummary) {
     HeroCard(
         badgeText = "ROOM FOUND",
         title = room.title,
-        subtitle = "Host: ${room.hostName}\n${room.questionCount} questions",
+        subtitle = "${room.questionCount} questions",
     ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HexBeeAvatar(
+                avatar = room.hostAvatar ?: BeeAvatar.fromName(room.hostName),
+                size = 24.dp,
+            )
+            Text(
+                "Host: ${room.hostName}",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

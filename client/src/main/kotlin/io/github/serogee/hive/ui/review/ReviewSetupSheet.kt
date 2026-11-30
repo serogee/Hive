@@ -58,7 +58,12 @@ fun ReviewSetupSheet(stackId: StackId, onDismiss: () -> Unit, onStart: (attemptI
             unfinished?.let { attempt ->
                 HiveButton(
                     text = "Continue review, card ${attempt.position + 1} of ${attempt.order.size}",
-                    onClick = { onStart(attempt.id) },
+                    onClick = {
+                        scope.launch {
+                            container.preferences.recordStackOpened(stackId)
+                            onStart(attempt.id)
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     style = HiveButtonStyle.SECONDARY,
                 )
@@ -93,6 +98,7 @@ fun ReviewSetupSheet(stackId: StackId, onDismiss: () -> Unit, onStart: (attemptI
                         if (stack == null) {
                             error = draft?.let { StackValidation.validate(it).firstOrNull()?.message } ?: "This stack no longer exists."
                         } else {
+                            container.preferences.recordStackOpened(stackId)
                             onStart(container.reviews.start(stack, ReviewSettings(mode, preferTyping, shuffled)).id)
                         }
                     }

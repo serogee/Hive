@@ -13,6 +13,7 @@ import io.github.serogee.hive.core.api.RoomState
 import io.github.serogee.hive.core.api.RoomSummary
 import io.github.serogee.hive.core.api.SubmitAnswerRequest
 import io.github.serogee.hive.core.model.AdmissionPolicy
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.RevealPolicy
 import io.github.serogee.hive.core.model.RoomId
 import io.github.serogee.hive.core.model.RoomMode
@@ -45,8 +46,10 @@ data class RoomOptions(
     val shuffleChoices: Boolean = false,
     /** The most Players at one time, or null for no limit. */
     val maxPlayers: Int? = null,
+    /** Shows live standings between questions in Discussion rooms when answers reveal after each question. */
+    val showLeaderboardBetweenQuestions: Boolean = true,
 ) {
-    fun request(stack: StackSnapshot, hostDisplayName: String? = null) = CreateRoomRequest(
+    fun request(stack: StackSnapshot, hostDisplayName: String? = null, hostAvatar: BeeAvatar? = null) = CreateRoomRequest(
         stack = stack,
         mode = mode,
         admission = admission,
@@ -58,6 +61,8 @@ data class RoomOptions(
         shuffleQuestions = shuffleQuestions,
         shuffleChoices = shuffleChoices,
         maxPlayers = maxPlayers,
+        hostAvatar = hostAvatar,
+        showLeaderboardBetweenQuestions = showLeaderboardBetweenQuestions,
     )
 }
 
@@ -111,12 +116,13 @@ class RoomRepository(
     suspend fun hostedRooms(): List<RoomSummary> = api.hostedRooms()
 
     /** Creates an online room from a snapshot, so later edits to the stack leave the room unchanged. */
-    suspend fun createRoom(stack: StackSnapshot, options: RoomOptions): Membership = api.createRoom(options.request(stack))
+    suspend fun createRoom(stack: StackSnapshot, options: RoomOptions, hostAvatar: BeeAvatar? = null): Membership =
+        api.createRoom(options.request(stack, hostAvatar = hostAvatar))
 
     /** Hosts a room on this phone. It works without an account, internet, or remote backend. */
-    suspend fun createLocalRoom(stack: StackSnapshot, options: RoomOptions, hostName: String): Membership {
+    suspend fun createLocalRoom(stack: StackSnapshot, options: RoomOptions, hostName: String, hostAvatar: BeeAvatar? = null): Membership {
         localHost.start()
-        val membership = api.createRoom(options.request(stack, hostDisplayName = hostName), localHost.selfUrl)
+        val membership = api.createRoom(options.request(stack, hostDisplayName = hostName, hostAvatar = hostAvatar), localHost.selfUrl)
         preferences.addHostToken(membership.room.id, membership.participantToken)
         preferences.setPreferredName(hostName)
         return membership
@@ -158,11 +164,17 @@ class RoomRepository(
         asGuest: Boolean,
         hostAddress: String? = null,
         leaveOtherRoom: Boolean = false,
+        avatar: BeeAvatar? = null,
     ): Membership {
         val serverUrl = hostAddress ?: preferences.currentServerUrl()
         if (leaveOtherRoom) otherJoinedRoom(room.id)?.let { leaveQuietly(it) }
         val saved = preferences.joinedRoom.first()?.takeIf { it.roomId == room.id && it.serverUrl == serverUrl }
-        val membership = api.join(room.id, JoinRoomRequest(displayName, asGuest, leaveOtherRoom), saved?.participantToken, hostAddress)
+        val membership = api.join(
+            room.id,
+            JoinRoomRequest(displayName, asGuest, leaveOtherRoom, avatar),
+            saved?.participantToken,
+            hostAddress,
+        )
         preferences.setJoinedRoom(
             SavedMembership(
                 serverUrl = serverUrl,
