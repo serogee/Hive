@@ -116,12 +116,12 @@ fun MyStacksScreen(
 
         val list = stacks ?: return@LazyPage
 
-        // RECENT lists the newest change first. ALL STACKS is in title order.
+        // RECENT lists the most recently opened, reviewed, hosted, or edited stack first. ALL STACKS is in title order.
         val filteredList = list
             .filter { searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true) }
             .let { found ->
                 if (activeTab == 1) {
-                    found.sortedByDescending { it.updatedAt }
+                    found.sortedByDescending { it.lastOpenedAt }
                 } else {
                     found.sortedBy { it.title.ifBlank { "Untitled stack" }.lowercase() }
                 }

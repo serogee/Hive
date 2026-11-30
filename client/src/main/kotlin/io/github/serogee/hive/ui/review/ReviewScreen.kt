@@ -250,6 +250,9 @@ fun ReviewScreen(attemptId: String, onOpenAttempt: (String) -> Unit, onExit: () 
     LaunchedEffect(next) { next?.let(onOpenAttempt) }
 
     val current = attempt ?: return
+    LaunchedEffect(attemptId, current.stack.id) {
+        container.preferences.recordStackOpened(current.stack.id)
+    }
     val isQuiz = current.settings.mode == ReviewMode.QUIZ
     val mode = if (isQuiz) "Quiz Review" else "Flashcard Review"
     val question = current.current

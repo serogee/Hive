@@ -52,15 +52,12 @@ internal fun stackLayerCount(questionCount: Int): Int = when {
     else -> 2
 }
 
-/** Single-line subtitle for a stack row: its description when set, otherwise its last edited day. */
+/** Single-line subtitle showing when the stack was most recently edited, reviewed, hosted, or opened. */
 internal fun stackSubtitle(
     stack: StackSummary,
     zone: ZoneId = ZoneId.systemDefault(),
     today: LocalDate = LocalDate.now(zone),
-): String {
-    val trimmed = stack.description.trim()
-    return trimmed.ifEmpty { "Edited ${historyDate(stack.updatedAt, zone, today)}" }
-}
+): String = "Last opened ${historyDate(stack.lastOpenedAt, zone, today)}"
 
 /**
  * Fanned stack of rounded hexagons displaying the card count once as `×N` so stack rows do not
