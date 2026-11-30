@@ -214,6 +214,7 @@ class RoomService(
         return createLock.withLock {
             var code = RoomCodes.generate(random)
             while (store.findRoomByCode(code) != null) code = RoomCodes.generate(random)
+            val hostAvatar = (caller?.avatar ?: request.hostAvatar)?.sanitized()
 
             val room = RoomRecord(
                 id = RoomId(UUID.randomUUID().toString()),
@@ -234,6 +235,7 @@ class RoomService(
                 shuffleQuestions = request.shuffleQuestions,
                 shuffleChoices = request.shuffleChoices,
                 maxPlayers = request.maxPlayers,
+                hostAvatar = hostAvatar,
             )
             val host = ParticipantRecord(
                 id = ParticipantId(UUID.randomUUID().toString()),
@@ -243,6 +245,7 @@ class RoomService(
                 accountId = caller?.id,
                 tokenHash = Tokens.hash(token),
                 joinedAt = now,
+                avatar = hostAvatar,
             )
             store.insertRoom(room, host)
             if (room.deadlineAt != null) scheduleDeadline(room)
@@ -357,6 +360,11 @@ class RoomService(
                 }
             }
 
+            val avatar = when (decision) {
+                AdmissionDecision.AsGuest -> request.avatar?.sanitized()
+                AdmissionDecision.AsAccount -> (caller?.avatar ?: request.avatar)?.sanitized()
+                is AdmissionDecision.Denied -> null
+            }
             val participant = ParticipantRecord(
                 id = ParticipantId(UUID.randomUUID().toString()),
                 roomId = roomId,
@@ -365,6 +373,7 @@ class RoomService(
                 accountId = accountId,
                 tokenHash = Tokens.hash(token),
                 joinedAt = now,
+                avatar = avatar,
             )
             val revision = room.revision + 1
             store.insertParticipant(participant, revision)
@@ -700,7 +709,7 @@ class RoomService(
         val players = store.participants(roomId).filter { it.role == RoomRole.PLAYER }
         val submissions = store.submissions(roomId)
         val leaderboard = Leaderboard.build(
-            players.map { RankedPlayer(it.id, it.displayName, isGuest = it.accountId == null) },
+            players.map { RankedPlayer(it.id, it.displayName, isGuest = it.accountId == null, avatar = it.avatar) },
             submissions.map { GradedAnswer(it.participantId, it.correct, it.points, it.speedBonusTenths, it.responseMillis) },
             timeTiebreak = room.timeTiebreak,
         )
@@ -817,6 +826,7 @@ class RoomService(
                     currentQuestion = attemptOf?.takeIf { !it.finished }?.let { it.questionIndex + 1 },
                     answeredCount = submissions.count { it.participantId == player.id },
                     finished = attemptOf?.finished == true,
+                    avatar = player.avatar,
                 )
             }
         } else {

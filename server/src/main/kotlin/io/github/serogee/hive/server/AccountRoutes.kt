@@ -32,17 +32,19 @@ fun Route.accountRoutes(
 
     get("/account/profile") {
         val account = call.requireAccount(accounts, "Sign in to see your display name.")
-        val name = profiles?.displayName(account.id) ?: account.displayName
-        call.respond(AccountProfile(name))
+        val profile = profiles?.profile(account.id) ?: AccountProfile(account.displayName, account.avatar)
+        call.respond(profile)
     }
 
     put("/account/profile") {
         val account = call.requireAccount(accounts, "Sign in to change your display name.")
         val keep = profiles ?: throw HiveException(ErrorCode.AUTH_NOT_CONFIGURED, "This server cannot keep display names.")
-        val name = DisplayNames.normalize(call.receive<AccountProfile>().displayName)
+        val incoming = call.receive<AccountProfile>()
+        val name = DisplayNames.normalize(incoming.displayName)
             ?: throw HiveException(ErrorCode.INVALID_REQUEST, "Enter a name of up to ${DisplayNames.MAX_LENGTH} characters.")
-        keep.setDisplayName(account.id, name)
-        call.respond(AccountProfile(name))
+        val saved = AccountProfile(name, incoming.avatar?.sanitized())
+        keep.setProfile(account.id, saved)
+        call.respond(saved)
     }
 
     delete("/account") {
