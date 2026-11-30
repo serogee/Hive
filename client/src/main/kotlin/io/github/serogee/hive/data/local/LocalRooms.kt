@@ -15,6 +15,7 @@ import io.github.serogee.hive.core.engine.Progress
 import io.github.serogee.hive.core.model.AccountId
 import io.github.serogee.hive.core.model.AdmissionPolicy
 import io.github.serogee.hive.core.model.Answer
+import io.github.serogee.hive.core.model.BeeAvatar
 import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.QuestionId
 import io.github.serogee.hive.core.model.RevealPolicy
@@ -55,6 +56,7 @@ data class LocalRoomEntity(
     @ColumnInfo(defaultValue = "0") val shuffleQuestions: Boolean = false,
     @ColumnInfo(defaultValue = "0") val shuffleChoices: Boolean = false,
     val maxPlayers: Int? = null,
+    @ColumnInfo(defaultValue = "NULL") val hostAvatarJson: String? = null,
 )
 
 @Entity(
@@ -72,6 +74,7 @@ data class LocalParticipantEntity(
     /** Keeps join order. */
     val sequence: Long,
     val leftAt: Long? = null,
+    @ColumnInfo(defaultValue = "NULL") val avatarJson: String? = null,
 )
 
 @Entity(
@@ -340,6 +343,7 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         shuffleQuestions = shuffleQuestions,
         shuffleChoices = shuffleChoices,
         maxPlayers = maxPlayers,
+        hostAvatarJson = hostAvatar?.let { HiveJson.encodeToString(BeeAvatar.serializer(), it) },
     )
 
     private fun LocalRoomEntity.toRecord() = RoomRecord(
@@ -364,6 +368,9 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         shuffleQuestions = shuffleQuestions,
         shuffleChoices = shuffleChoices,
         maxPlayers = maxPlayers,
+        hostAvatar = hostAvatarJson?.let {
+            runCatching { HiveJson.decodeFromString(BeeAvatar.serializer(), it).sanitized() }.getOrNull()
+        },
     )
 
     private fun ParticipantRecord.toEntity(sequence: Long) = LocalParticipantEntity(
@@ -375,6 +382,7 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         joinedAt = joinedAt,
         sequence = sequence,
         leftAt = leftAt,
+        avatarJson = avatar?.let { HiveJson.encodeToString(BeeAvatar.serializer(), it) },
     )
 
     private fun LocalParticipantEntity.toRecord() = ParticipantRecord(
@@ -386,6 +394,9 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         tokenHash = tokenHash,
         joinedAt = joinedAt,
         leftAt = leftAt,
+        avatar = avatarJson?.let {
+            runCatching { HiveJson.decodeFromString(BeeAvatar.serializer(), it).sanitized() }.getOrNull()
+        },
     )
 
     private fun SubmissionRecord.toEntity(sequence: Long) = LocalSubmissionEntity(
