@@ -18,6 +18,7 @@ import io.github.serogee.hive.data.sync.SavedAccountName
 import io.github.serogee.hive.data.sync.SyncState
 import io.github.serogee.hive.data.sync.SyncStateStore
 import io.github.serogee.hive.ui.common.AnswerInput
+import io.github.serogee.hive.ui.common.ChoiceLayout
 import io.github.serogee.hive.ui.theme.AnswerColorChoice
 import io.github.serogee.hive.ui.theme.ThemePreference
 import kotlinx.coroutines.flow.Flow
@@ -58,6 +59,7 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
     }
     val answerColors: Flow<AnswerColorChoice> = store.data.map { AnswerColorChoice.of(it[ANSWER_COLORS]) }
     val answerInput: Flow<AnswerInput> = store.data.map { AnswerInput.of(it[ANSWER_INPUT]) }
+    val choiceLayout: Flow<ChoiceLayout> = store.data.map { ChoiceLayout.of(it[CHOICE_LAYOUT]) }
     val soundPreferences: Flow<SoundPreferences> = store.data.map { it.soundPreferences() }
     override val session: Flow<UserSession?> = store.data.map { it.decode(SESSION, UserSession.serializer()) }
     val joinedRoom: Flow<SavedMembership?> = store.data.map { it.decode(JOINED_ROOM, SavedMembership.serializer()) }
@@ -131,6 +133,8 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
 
     suspend fun setAnswerInput(input: AnswerInput) = store.edit { it[ANSWER_INPUT] = input.name }
 
+    suspend fun setChoiceLayout(layout: ChoiceLayout) = store.edit { it[CHOICE_LAYOUT] = layout.name }
+
     suspend fun setSoloSfx(enabled: Boolean) = store.edit { it[SOLO_SFX] = enabled }
 
     suspend fun setSoloMusic(enabled: Boolean) = store.edit { it[SOLO_MUSIC] = enabled }
@@ -181,6 +185,7 @@ class AppPreferences(context: Context) : SessionStore, SyncStateStore, AccountNa
         val THEME = stringPreferencesKey("theme")
         val ANSWER_COLORS = stringPreferencesKey("answer_colors")
         val ANSWER_INPUT = stringPreferencesKey("answer_input")
+        val CHOICE_LAYOUT = stringPreferencesKey("choice_layout")
         val SOLO_SFX = booleanPreferencesKey("solo_sfx")
         val SOLO_MUSIC = booleanPreferencesKey("solo_music")
         val MULTI_SFX = booleanPreferencesKey("multi_sfx")

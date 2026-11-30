@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -173,7 +174,7 @@ fun Breadcrumbs(crumbs: List<Crumb>, modifier: Modifier = Modifier) {
     }
 }
 
-/** A page with a top bar, an optional subtitle, scrolling content, and an optional pinned bottom bar. */
+/** A page with a top bar, an optional subtitle, scrolling or fixed-stage content, and an optional pinned bottom bar. */
 @Composable
 fun Page(
     title: String,
@@ -183,12 +184,15 @@ fun Page(
     leading: @Composable (() -> Unit)? = null,
     action: @Composable (() -> Unit)? = null,
     bottomBar: @Composable (() -> Unit)? = null,
+    scrollable: Boolean = true,
+    imeAware: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .then(if (imeAware) Modifier.imePadding() else Modifier),
     ) {
         HiveTopBar(title, leading = leading, action = action)
         if (crumbs.isNotEmpty()) Breadcrumbs(crumbs)
@@ -196,9 +200,9 @@ fun Page(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = 20.dp, vertical = if (scrollable) 16.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (scrollable) 16.dp else 12.dp),
         ) {
             if (subtitle != null) {
                 Text(
@@ -208,7 +212,7 @@ fun Page(
                 )
             }
             content()
-            Spacer(Modifier.height(16.dp))
+            if (scrollable) Spacer(Modifier.height(16.dp))
         }
         if (bottomBar != null) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)

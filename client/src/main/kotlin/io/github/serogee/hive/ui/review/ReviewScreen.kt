@@ -1,17 +1,31 @@
 package io.github.serogee.hive.ui.review
 
 import android.os.SystemClock
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +37,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,21 +67,25 @@ import io.github.serogee.hive.data.review.ReviewRepository
 import io.github.serogee.hive.data.stacks.StackRepository
 import io.github.serogee.hive.ui.common.AnswerInput
 import io.github.serogee.hive.ui.common.AnswerTaps
-import io.github.serogee.hive.ui.common.AnswerTile
 import io.github.serogee.hive.ui.common.Caption
+import io.github.serogee.hive.ui.common.ChoiceGrid
+import io.github.serogee.hive.ui.common.ChoiceOption
+import io.github.serogee.hive.ui.common.CleanAnswerField
 import io.github.serogee.hive.ui.common.HeroCard
 import io.github.serogee.hive.ui.common.HexBadge
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
 import io.github.serogee.hive.ui.common.HiveDialog
 import io.github.serogee.hive.ui.common.HiveTextButton
-import io.github.serogee.hive.ui.common.HiveTextField
 import io.github.serogee.hive.ui.common.LocalAnswerInput
 import io.github.serogee.hive.ui.common.LocalAppContainer
+import io.github.serogee.hive.ui.common.LocalChoiceLayout
 import io.github.serogee.hive.ui.common.MetricStatChip
 import io.github.serogee.hive.ui.common.MusicToggleButton
 import io.github.serogee.hive.ui.common.NoteBox
+import io.github.serogee.hive.ui.common.OptionPeekOverlay
 import io.github.serogee.hive.ui.common.Page
+import io.github.serogee.hive.ui.common.PeekOption
 import io.github.serogee.hive.ui.common.ProgressCells
 import io.github.serogee.hive.ui.common.SectionHeader
 import io.github.serogee.hive.ui.common.SleekCard
@@ -70,6 +94,7 @@ import io.github.serogee.hive.ui.common.VerdictBox
 import io.github.serogee.hive.ui.common.VerdictTag
 import io.github.serogee.hive.ui.common.answerTileState
 import io.github.serogee.hive.ui.common.choiceLetter
+import io.github.serogee.hive.ui.theme.hiveColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,6 +160,19 @@ class ReviewViewModel(
     fun advance() {
         val before = _attempt.value ?: return
         val changed = update(Review::next)
+        if (!changed) return
+        val after = _attempt.value ?: return
+        if (!before.isFinished && after.isFinished) {
+            audio.playSfxOnce("review-finish:$attemptId", Sfx.RESULTS_FANFARE, AudioScope.SOLO)
+        } else if (after.position != before.position) {
+            audio.playSfx(Sfx.NEXT, AudioScope.SOLO)
+        }
+    }
+
+    /** Marks the current flashcard reviewed and moves to the next card. */
+    fun advanceFlashcard() {
+        val before = _attempt.value ?: return
+        val changed = update(Review::advanceFlashcard)
         if (!changed) return
         val after = _attempt.value ?: return
         if (!before.isFinished && after.isFinished) {
@@ -218,6 +256,7 @@ fun ReviewScreen(attemptId: String, onOpenAttempt: (String) -> Unit, onExit: () 
     val next by viewModel.next.collectAsStateWithLifecycle()
     val musicState by container.audio.musicState.collectAsStateWithLifecycle()
     var confirmAbandon by rememberSaveable { mutableStateOf(false) }
+    var peekOption by remember { mutableStateOf<PeekOption?>(null) }
 
     val sessionKey = "review:$attemptId"
     val musicOn = musicState.isMusicEnabled(sessionKey, AudioScope.SOLO)
@@ -228,7 +267,8 @@ fun ReviewScreen(attemptId: String, onOpenAttempt: (String) -> Unit, onExit: () 
     LaunchedEffect(next) { next?.let(onOpenAttempt) }
 
     val current = attempt ?: return
-    val mode = if (current.settings.mode == ReviewMode.QUIZ) "Quiz Review" else "Flashcard Review"
+    val isQuiz = current.settings.mode == ReviewMode.QUIZ
+    val mode = if (isQuiz) "Quiz Review" else "Flashcard Review"
     val question = current.current
     val finished = current.isFinished || question == null
     val desiredTrack = if (finished) null else MusicTrack.QUIZ
@@ -247,10 +287,14 @@ fun ReviewScreen(attemptId: String, onOpenAttempt: (String) -> Unit, onExit: () 
     var choice by rememberSaveable(cardKey) { mutableStateOf<String?>(null) }
     var truth by rememberSaveable(cardKey) { mutableStateOf<Boolean?>(null) }
     var showChoices by rememberSaveable(cardKey) { mutableStateOf(false) }
-    var revealed by rememberSaveable(cardKey) { mutableStateOf(outcome != null) }
+    var flipped by rememberSaveable(cardKey) { mutableStateOf(false) }
     var guess by rememberSaveable(cardKey) { mutableStateOf("") }
 
+    // Clear any open peek overlay when moving between cards.
+    LaunchedEffect(cardKey) { peekOption = null }
+
     val input = LocalAnswerInput.current
+    val choiceLayout = LocalChoiceLayout.current
     val typing = question != null && (current.settings.preferTyping || question is Question.Identification)
     val draftAnswer: Answer? = if (question != null) {
         when {
@@ -265,7 +309,7 @@ fun ReviewScreen(attemptId: String, onOpenAttempt: (String) -> Unit, onExit: () 
 
     val bottomBar: (@Composable () -> Unit)? = if (finished) {
         null
-    } else if (current.settings.mode == ReviewMode.QUIZ) {
+    } else if (isQuiz) {
         {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -298,175 +342,177 @@ fun ReviewScreen(attemptId: String, onOpenAttempt: (String) -> Unit, onExit: () 
             }
         }
     } else {
+        // Flashcard bottom bar: Previous + Next (or Finish), no Reveal answer / Got it / Review again.
         {
-            val shown = revealed || outcome != null
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (shown) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        HiveButton(
-                            text = "Review again",
-                            onClick = { viewModel.mark(false) },
-                            modifier = Modifier.weight(1f),
-                            style = HiveButtonStyle.SECONDARY,
-                            icon = Icons.Outlined.Close,
-                        )
-                        HiveButton(
-                            text = "Got it",
-                            onClick = { viewModel.mark(true) },
-                            modifier = Modifier.weight(1f),
-                            icon = Icons.Outlined.Check,
-                        )
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (current.order.size > 1) {
+                    HiveButton(
+                        text = "Previous",
+                        onClick = viewModel::previous,
+                        enabled = current.canGoPrevious,
+                        style = HiveButtonStyle.SECONDARY,
+                    )
                 }
-                if (!shown || current.order.size > 1) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (current.order.size > 1) {
-                            HiveButton(
-                                text = "Previous",
-                                onClick = viewModel::previous,
-                                enabled = current.canGoPrevious,
-                                style = HiveButtonStyle.SECONDARY,
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (!shown) {
-                            HiveButton(
-                                text = "Reveal answer",
-                                onClick = {
-                                    revealed = true
-                                    container.audio.playSfx(Sfx.FLIP, AudioScope.SOLO)
-                                },
-                            )
-                        } else if (outcome != null) {
-                            HiveButton(
-                                text = if (current.position == current.order.lastIndex) "Finish" else "Next",
-                                onClick = viewModel::advance,
-                            )
-                        }
-                    }
-                }
+                Spacer(Modifier.weight(1f))
+                HiveButton(
+                    text = if (current.position == current.order.lastIndex) "Finish" else "Next",
+                    onClick = viewModel::advanceFlashcard,
+                )
             }
         }
     }
 
-    Page(
-        title = current.stack.title.ifBlank { "Untitled stack" },
-        subtitle = mode,
-        action = {
-            if (finished) {
-                HiveTextButton("Done", onClick = onExit)
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (musicState.isMusicAvailable(AudioScope.SOLO)) {
-                        MusicToggleButton(
-                            musicOn = musicOn,
-                            onToggle = { container.audio.toggleSessionMusic(sessionKey, AudioScope.SOLO) },
-                            framed = false,
+    Box(Modifier.fillMaxSize()) {
+        Page(
+            title = current.stack.title.ifBlank { "Untitled stack" },
+            subtitle = if (finished) mode else null,
+            action = {
+                if (finished) {
+                    HiveTextButton("Done", onClick = onExit)
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (musicState.isMusicAvailable(AudioScope.SOLO)) {
+                            MusicToggleButton(
+                                musicOn = musicOn,
+                                onToggle = { container.audio.toggleSessionMusic(sessionKey, AudioScope.SOLO) },
+                                framed = false,
+                            )
+                        }
+                        TopBarActionPill(
+                            icon = Icons.AutoMirrored.Outlined.ExitToApp,
+                            label = "Leave",
+                            tint = MaterialTheme.colorScheme.error,
+                            onClick = { confirmAbandon = true },
+                        )
+                        TopBarActionPill(
+                            icon = Icons.Outlined.Pause,
+                            label = "Pause",
+                            tint = MaterialTheme.colorScheme.primary,
+                            onClick = onExit,
                         )
                     }
-                    HiveTextButton("Abandon", onClick = { confirmAbandon = true })
-                    HiveTextButton("Pause", onClick = onExit)
+                }
+            },
+            bottomBar = bottomBar,
+            scrollable = finished,
+            imeAware = !finished && (if (isQuiz) typing else current.settings.preferTyping),
+        ) {
+            if (stackExists == false) {
+                SleekCard {
+                    Text(
+                        text = "Original stack was deleted",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        text = "This review uses its saved copy. Restore the stack to add it back to My Stacks.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    HiveButton(
+                        text = "Restore stack",
+                        onClick = viewModel::restoreStack,
+                        style = HiveButtonStyle.SECONDARY,
+                    )
+                }
+            } else if (stackRestored) {
+                NoteBox {
+                    Text("Stack restored to My Stacks.", style = MaterialTheme.typography.bodySmall)
                 }
             }
-        },
-        bottomBar = bottomBar,
-    ) {
-        if (stackExists == false) {
-            SleekCard {
-                Text(
-                    text = "Original stack was deleted",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.error,
+
+            if (finished) {
+                ReviewSummary(
+                    attempt = current,
+                    stackDeleted = stackExists == false,
+                    onRetry = viewModel::retry,
+                    onRepeat = viewModel::repeat,
+                    onRestore = viewModel::restoreStack,
+                    onExit = onExit,
                 )
-                Text(
-                    text = "This review uses its saved copy. Restore the stack to add it back to My Stacks.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                HiveButton(
-                    text = "Restore stack",
-                    onClick = viewModel::restoreStack,
-                    style = HiveButtonStyle.SECONDARY,
+                return@Page
+            }
+
+            // Progress strip
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val step = if (isQuiz) "Question" else "Card"
+                    Caption("$step ${current.position + 1} of ${current.order.size}", color = MaterialTheme.colorScheme.primary)
+                    Caption(
+                        if (isQuiz) {
+                            "$answered/${current.order.size} answered · ${(progress * 100).toInt()}%"
+                        } else {
+                            if (flipped) "Answer shown" else "Tap card to flip"
+                        },
+                    )
+                }
+                ProgressCells(
+                    done = if (isQuiz) answered else (current.position + 1),
+                    total = current.order.size,
                 )
             }
-        } else if (stackRestored) {
-            NoteBox {
-                Text("Stack restored to My Stacks.", style = MaterialTheme.typography.bodySmall)
+
+            val activeQuestion = question ?: return@Page
+            if (isQuiz) {
+                QuizStage(
+                    question = activeQuestion,
+                    preferTyping = current.settings.preferTyping,
+                    choiceLayout = choiceLayout,
+                    outcome = outcome,
+                    savedAnswer = savedAnswer,
+                    typed = typed,
+                    onTypedChange = { typed = it },
+                    choice = choice,
+                    onChoiceChange = { choice = it },
+                    truth = truth,
+                    onTruthChange = { truth = it },
+                    showChoices = showChoices,
+                    onToggleChoices = { showChoices = !showChoices },
+                    onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.SOLO) },
+                    onCheck = viewModel::check,
+                    onPeekChange = { peekOption = it },
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                FlashCardStage(
+                    question = activeQuestion,
+                    preferTyping = current.settings.preferTyping,
+                    flipped = flipped,
+                    onToggleFlip = {
+                        flipped = !flipped
+                        container.audio.playSfx(Sfx.FLIP, AudioScope.SOLO)
+                    },
+                    guess = guess,
+                    onGuessChange = { guess = it },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
-        if (finished || question == null) {
-            ReviewSummary(
-                attempt = current,
-                stackDeleted = stackExists == false,
-                onRetry = viewModel::retry,
-                onRepeat = viewModel::repeat,
-                onRestore = viewModel::restoreStack,
-                onExit = onExit,
-            )
-            return@Page
-        }
-
-        // Progress cells and counter reflect answered cards immediately upon submission.
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val step = if (current.settings.mode == ReviewMode.QUIZ) "Question" else "Card"
-                Caption("$step ${current.position + 1} of ${current.order.size}", color = MaterialTheme.colorScheme.primary)
-                Caption("$answered/${current.order.size} answered · ${(progress * 100).toInt()}%")
-            }
-            ProgressCells(done = answered, total = current.order.size)
-        }
-
-        if (current.settings.mode == ReviewMode.QUIZ) {
-            QuizCard(
-                question = question,
-                preferTyping = current.settings.preferTyping,
-                outcome = outcome,
-                savedAnswer = savedAnswer,
-                typed = typed,
-                onTypedChange = { typed = it },
-                choice = choice,
-                onChoiceChange = { choice = it },
-                truth = truth,
-                onTruthChange = { truth = it },
-                showChoices = showChoices,
-                onToggleChoices = { showChoices = !showChoices },
-                onTap = { container.audio.playSfx(Sfx.TAP, AudioScope.SOLO) },
-                onCheck = viewModel::check,
-            )
-        } else {
-            FlashCard(
-                question = question,
-                preferTyping = current.settings.preferTyping,
-                outcome = outcome,
-                revealed = revealed || outcome != null,
-                guess = guess,
-                onGuessChange = { guess = it },
-            )
-        }
+        OptionPeekOverlay(peek = peekOption)
     }
 
     if (confirmAbandon) {
         HiveDialog(
-            title = "Abandon this review?",
+            title = "Leave this review?",
             message = "Your progress in this review session will be deleted.",
-            confirmText = "Abandon",
+            confirmText = "Leave",
             onConfirm = {
                 confirmAbandon = false
                 viewModel.abandon(onExit)
             },
-            dismissText = "Keep",
+            dismissText = "Stay",
             onDismiss = { confirmAbandon = false },
             danger = true,
         )
@@ -474,19 +520,40 @@ fun ReviewScreen(attemptId: String, onOpenAttempt: (String) -> Unit, onExit: () 
 }
 
 @Composable
-private fun Prompt(question: Question) {
-    TagPill(text = question.typeLabel(), selected = false)
-    Text(
-        question.prompt,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
+private fun TopBarActionPill(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
+        }
+    }
 }
 
+/**
+ * Variation B Quiz layout: framed middle-aligned question stage taking the remaining vertical
+ * space, with choices (Stacked or Two Columns) or a clean blank answer field anchored at the bottom.
+ */
 @Composable
-private fun QuizCard(
+private fun QuizStage(
     question: Question,
     preferTyping: Boolean,
+    choiceLayout: io.github.serogee.hive.ui.common.ChoiceLayout,
     outcome: Outcome?,
     savedAnswer: Answer?,
     typed: String,
@@ -499,6 +566,8 @@ private fun QuizCard(
     onToggleChoices: () -> Unit,
     onTap: () -> Unit,
     onCheck: (Answer) -> Unit,
+    onPeekChange: (PeekOption?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val key = question.id.value
     val checked = outcome != null
@@ -508,25 +577,83 @@ private fun QuizCard(
     val shownTyped = (savedAnswer as? Answer.Text)?.text ?: typed
     val shownChoice = (savedAnswer as? Answer.SelectedChoice)?.choiceId?.value ?: choice
     val shownTruth = (savedAnswer as? Answer.TrueFalse)?.value ?: truth
+    val typing = preferTyping || question is Question.Identification
 
-    SleekCard(active = true) {
-        Prompt(question)
-        val typing = preferTyping || question is Question.Identification
-        if (typing) {
-            if (question is Question.MultipleChoice) {
-                HiveTextButton(if (showChoices) "Hide choices" else "Show choices", onClick = onToggleChoices)
-                if (showChoices) question.choices.forEach { Text("• ${it.text}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Framed middle-aligned Question Stage filling remaining space above choices/input.
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(2.dp, MaterialTheme.hiveColors.border),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TagPill(text = question.typeLabel(), selected = false)
+                        TagPill(
+                            text = if (question.points == 1) "1 pt" else "${question.points} pts",
+                            selected = true,
+                        )
+                    }
+                    Text(
+                        text = question.prompt,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (typing && question is Question.MultipleChoice) {
+                        HiveTextButton(if (showChoices) "Hide choices" else "Show choices", onClick = onToggleChoices)
+                        if (showChoices) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                question.choices.forEach {
+                                    Text("• ${it.text}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    if (checked) {
+                        Spacer(Modifier.height(2.dp))
+                        AnswerFeedback(question, correct = outcome == Outcome.CORRECT)
+                    }
+                }
             }
-            HiveTextField(
+        }
+
+        // Bottom-anchored answer controls
+        if (typing) {
+            CleanAnswerField(
                 value = shownTyped,
                 onValueChange = { onTypedChange(it.take(QuestionDraft.MAX_ANSWER_LENGTH)) },
-                label = if (question is Question.TrueFalse) "Type true or false" else "Type your answer",
                 enabled = !checked,
             )
         } else {
-            when (question) {
-                is Question.MultipleChoice -> question.choices.forEachIndexed { index, option ->
-                    AnswerTile(
+            val options = when (question) {
+                is Question.MultipleChoice -> question.choices.mapIndexed { index, option ->
+                    ChoiceOption(
+                        id = option.id.value,
                         letter = choiceLetter(index),
                         text = option.text,
                         state = answerTileState(
@@ -541,70 +668,176 @@ private fun QuizCard(
                                 onTap()
                             }
                         },
-                        enabled = !checked,
-                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                is Question.TrueFalse -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(true, false).forEach { value ->
-                        AnswerTile(
-                            letter = if (value) "T" else "F",
-                            text = if (value) "True" else "False",
-                            state = answerTileState(
-                                selected = shownTruth == value,
-                                correct = if (checked) value == question.answer else null,
-                            ),
-                            onClick = {
-                                onTruthChange(value)
-                                if (taps.locksIn("$value", SystemClock.uptimeMillis())) {
-                                    onCheck(Answer.TrueFalse(value))
-                                } else {
-                                    onTap()
-                                }
-                            },
-                            enabled = !checked,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                is Question.TrueFalse -> listOf(true, false).map { value ->
+                    ChoiceOption(
+                        id = "$value",
+                        letter = if (value) "T" else "F",
+                        text = if (value) "True" else "False",
+                        state = answerTileState(
+                            selected = shownTruth == value,
+                            correct = if (checked) value == question.answer else null,
+                        ),
+                        onClick = {
+                            onTruthChange(value)
+                            if (taps.locksIn("$value", SystemClock.uptimeMillis())) {
+                                onCheck(Answer.TrueFalse(value))
+                            } else {
+                                onTap()
+                            }
+                        },
+                    )
                 }
-                is Question.Identification -> Unit
+                is Question.Identification -> emptyList()
             }
-        }
-
-        if (checked) {
-            Spacer(Modifier.height(4.dp))
-            AnswerFeedback(question, correct = outcome == Outcome.CORRECT)
+            ChoiceGrid(
+                options = options,
+                layout = choiceLayout,
+                enabled = !checked,
+                onPeekChange = onPeekChange,
+            )
         }
     }
 }
 
+/**
+ * Variation A Flashcard: constant-size clickable 3D Y-axis flip card where the question stays in
+ * the exact same centered position on both front and back faces.
+ */
 @Composable
-private fun FlashCard(
+private fun FlashCardStage(
     question: Question,
     preferTyping: Boolean,
-    outcome: Outcome?,
-    revealed: Boolean,
+    flipped: Boolean,
+    onToggleFlip: () -> Unit,
     guess: String,
     onGuessChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SleekCard(active = true) {
-        Prompt(question)
+    val rotation by animateFloatAsState(
+        targetValue = if (flipped) 180f else 0f,
+        animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing),
+        label = "flashcard-flip",
+    )
+    val density = LocalDensity.current.density
+    val showingBack = rotation > 90f
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(360.dp)
+                    .graphicsLayer {
+                        rotationY = rotation
+                        cameraDistance = 12f * density
+                    }
+                    .clip(MaterialTheme.shapes.large)
+                    .clickable(onClick = onToggleFlip),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(2.dp, MaterialTheme.hiveColors.border),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            if (showingBack) rotationY = 180f
+                        }
+                        .padding(horizontal = 20.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // Top zone (fixed proportion on both faces so the question never shifts position).
+                    Box(
+                        modifier = Modifier
+                            .weight(0.56f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            TagPill(text = question.typeLabel(), selected = false)
+                            Text(
+                                text = question.prompt,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+                    // Bottom zone (fixed proportion matching front & back).
+                    Box(
+                        modifier = Modifier
+                            .weight(0.44f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (!showingBack) {
+                            Caption(
+                                text = "Tap card to flip",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Caption("Answer", color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    text = question.describe(question.correctAnswer()),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center,
+                                )
+                                (question as? Question.Identification)?.acceptedAlternatives?.takeIf { it.isNotEmpty() }?.let {
+                                    Text(
+                                        text = "Also accepted: ${it.joinToString(", ")}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                                question.explanation?.let {
+                                    Text(
+                                        text = it,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if (preferTyping) {
-            HiveTextField(
+            CleanAnswerField(
                 value = guess,
                 onValueChange = { onGuessChange(it.take(QuestionDraft.MAX_ANSWER_LENGTH)) },
-                label = "Type a guess (optional)",
-                enabled = !revealed,
+                enabled = !flipped,
             )
-        }
-        if (revealed) {
-            AnswerFeedback(question, correct = null)
-            outcome?.let {
-                VerdictTag(
-                    right = it == Outcome.GOT_IT,
-                    text = if (it == Outcome.GOT_IT) "Marked: Got it" else "Marked: Review again",
-                )
-            }
         }
     }
 }
@@ -642,34 +875,45 @@ private fun ReviewSummary(
     val retry = attempt.toRetry.size
     val total = attempt.order.size
     val correct = attempt.correctCount
+    val reviewed = attempt.answeredCount
     val percent = if (total > 0) (correct * 100 / total) else 0
 
-    HeroCard(
-        badgeText = "REVIEW COMPLETED",
-        title = "$percent% Mastery",
-        subtitle = if (quiz) "$correct of $total questions answered correctly" else "$correct cards mastered, $retry to review",
-        buttonText = if (retry > 0) "Retry missed" else "Repeat all",
-        onButtonClick = if (retry > 0) onRetry else onRepeat,
-    )
+    if (quiz) {
+        HeroCard(
+            badgeText = "REVIEW COMPLETED",
+            title = "$percent% Mastery",
+            subtitle = "$correct of $total questions answered correctly",
+            buttonText = if (retry > 0) "Retry missed" else "Repeat all",
+            onButtonClick = if (retry > 0) onRetry else onRepeat,
+        )
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        MetricStatChip(
-            value = "$correct",
-            label = if (quiz) "correct\nanswers" else "cards\nmastered",
-            modifier = Modifier.weight(1f),
-        )
-        MetricStatChip(
-            value = "$retry",
-            label = if (quiz) "questions\nto review" else "cards\nto review",
-            modifier = Modifier.weight(1f),
-        )
-        MetricStatChip(
-            value = "$total",
-            label = if (quiz) "total\nquestions" else "total\ncards",
-            modifier = Modifier.weight(1f),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            MetricStatChip(
+                value = "$correct",
+                label = "correct\nanswers",
+                modifier = Modifier.weight(1f),
+            )
+            MetricStatChip(
+                value = "$retry",
+                label = "questions\nto review",
+                modifier = Modifier.weight(1f),
+            )
+            MetricStatChip(
+                value = "$total",
+                label = "total\nquestions",
+                modifier = Modifier.weight(1f),
+            )
+        }
+    } else {
+        HeroCard(
+            badgeText = "FLASHCARDS COMPLETED",
+            title = "$reviewed of $total",
+            subtitle = if (total == 1) "card reviewed" else "cards reviewed",
+            buttonText = "Repeat stack",
+            onButtonClick = onRepeat,
         )
     }
 
@@ -705,13 +949,6 @@ private fun ReviewSummary(
         val question = attempt.stack.questions.firstOrNull { it.id == id } ?: return@forEachIndexed
         val outcome = attempt.outcomeOf(id)
         val isGood = outcome == Outcome.CORRECT || outcome == Outcome.GOT_IT
-        val mark = when (outcome) {
-            Outcome.CORRECT -> "Correct"
-            Outcome.INCORRECT -> "Missed"
-            Outcome.GOT_IT -> "Got it"
-            Outcome.REVIEW_AGAIN -> "Review again"
-            null -> "Skipped"
-        }
 
         SleekCard {
             Row(
@@ -728,7 +965,22 @@ private fun ReviewSummary(
                         question.prompt,
                         style = MaterialTheme.typography.titleSmall,
                     )
-                    VerdictTag(right = isGood, text = mark)
+                    if (quiz) {
+                        val mark = when (outcome) {
+                            Outcome.CORRECT -> "Correct"
+                            Outcome.INCORRECT -> "Missed"
+                            Outcome.GOT_IT -> "Got it"
+                            Outcome.REVIEW_AGAIN -> "Review again"
+                            null -> "Skipped"
+                        }
+                        VerdictTag(right = isGood, text = mark)
+                    } else {
+                        Text(
+                            text = question.describe(question.correctAnswer()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }

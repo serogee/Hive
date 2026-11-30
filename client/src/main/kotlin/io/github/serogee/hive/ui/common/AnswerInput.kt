@@ -17,6 +17,20 @@ enum class AnswerInput(val label: String, val note: String) {
 
 val LocalAnswerInput = staticCompositionLocalOf { AnswerInput.CONFIRM }
 
+/** How Multiple choice and True or False choices are arranged. Does not apply to flashcards. */
+enum class ChoiceLayout(val label: String, val note: String) {
+    STACKED("Stacked", "One choice per row — best for long answers."),
+    TWO_COLUMNS("Two columns", "Side-by-side grid — compact and quick to tap."),
+    ;
+
+    companion object {
+        /** The choice saved as [name], or the default ([STACKED]). */
+        fun of(name: String?): ChoiceLayout = entries.firstOrNull { it.name == name } ?: STACKED
+    }
+}
+
+val LocalChoiceLayout = staticCompositionLocalOf { ChoiceLayout.STACKED }
+
 /** Decides which taps lock an answer in. */
 class AnswerTaps(private val input: AnswerInput) {
     private var lastChoice: String? = null
