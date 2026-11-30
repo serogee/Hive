@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -257,168 +260,179 @@ fun PlayerLiveContent(
     }
     LaunchedEffect(question.id, answer) { onDraftAnswer(answer) }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // Variation B: framed middle-aligned question stage filling remaining vertical space.
-        Surface(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(2.dp, MaterialTheme.hiveColors.border),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
-                contentAlignment = Alignment.Center,
+    key(question.id.value) {
+        BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+            val maxChoicesHeight = (maxHeight * 0.60f).coerceAtLeast(120.dp)
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                // Framed middle-aligned question stage filling remaining vertical space.
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(2.dp, MaterialTheme.hiveColors.border),
                 ) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 18.dp, vertical = 18.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        TagPill(text = "QUESTION ${question.number} OF ${live.questionCount}", selected = true)
-                        TagPill(text = question.typeLabel(), selected = false)
-                        TagPill(text = if (question.points == 1) "1 pt" else "${question.points} pts", selected = false)
-                    }
-                    Countdown(live, onTimeUp, onTick)
-                    Text(
-                        text = question.prompt,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                    )
-                    when {
-                        received != null -> NoteBox {
-                            Text("✓ Answer received by server", style = MaterialTheme.typography.titleMedium)
-                        }
-                        sendingThis?.failed == true -> {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                TagPill(text = "QUESTION ${question.number} OF ${live.questionCount}", selected = true)
+                                TagPill(text = question.typeLabel(), selected = false)
+                                TagPill(text = if (question.points == 1) "1 pt" else "${question.points} pts", selected = false)
+                            }
+                            Countdown(live, onTimeUp, onTick)
                             Text(
-                                "Not sent yet. Check your connection.",
-                                color = MaterialTheme.colorScheme.error,
+                                text = question.prompt,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
-                            if (!externalActions) {
-                                HiveButton(
-                                    text = "Send again",
-                                    onClick = onRetry,
+                            when {
+                                received != null -> NoteBox {
+                                    Text("✓ Answer received by server", style = MaterialTheme.typography.titleMedium)
+                                }
+                                sendingThis?.failed == true -> {
+                                    Text(
+                                        "Not sent yet. Check your connection.",
+                                        color = MaterialTheme.colorScheme.error,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    if (!externalActions) {
+                                        HiveButton(
+                                            text = "Send again",
+                                            onClick = onRetry,
+                                        )
+                                    }
+                                }
+                                sendingThis != null -> Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                    Text("Sending answer...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                !live.isOpen -> Text(
+                                    "This question is closed.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
+                            if (!live.isOpen && hostPaced) {
+                                Text(
+                                    "Wait for the Host to continue.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                            RevealedAnswer(live)
                         }
-                        sendingThis != null -> Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                            Text("Sending answer...", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        !live.isOpen -> Text(
-                            "This question is closed.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
+                    }
+                }
+
+                // Bottom-anchored choices or clean system-keyboard typing box.
+                when (question) {
+                    is PlayerQuestion.MultipleChoice -> {
+                        val selected = (received?.answer as? Answer.SelectedChoice)?.choiceId?.value ?: choice
+                        ChoiceGrid(
+                            options = question.choices.mapIndexed { index, option ->
+                                ChoiceOption(
+                                    id = option.id.value,
+                                    letter = choiceLetter(index),
+                                    text = option.text,
+                                    state = answerTileState(
+                                        selected = selected == option.id.value,
+                                        correct = live.isCorrect(Answer.SelectedChoice(option.id)),
+                                    ),
+                                    onClick = {
+                                        choice = option.id.value
+                                        if (taps.locksIn(option.id.value, SystemClock.uptimeMillis())) {
+                                            onSubmit(Answer.SelectedChoice(option.id))
+                                        } else {
+                                            onTap()
+                                        }
+                                    },
+                                )
+                            },
+                            layout = choiceLayout,
+                            enabled = !locked,
+                            onPeekChange = onPeekChange,
+                            modifier = Modifier
+                                .heightIn(max = maxChoicesHeight)
+                                .verticalScroll(rememberScrollState()),
                         )
                     }
-                    if (!live.isOpen && hostPaced) {
-                        Text(
-                            "Wait for the Host to continue.",
+                    is PlayerQuestion.TrueFalse -> {
+                        val selected = (received?.answer as? Answer.TrueFalse)?.value ?: truth
+                        ChoiceGrid(
+                            options = listOf(true, false).map { value ->
+                                ChoiceOption(
+                                    id = "$value",
+                                    letter = if (value) "T" else "F",
+                                    text = if (value) "True" else "False",
+                                    state = answerTileState(
+                                        selected = selected == value,
+                                        correct = live.isCorrect(Answer.TrueFalse(value)),
+                                    ),
+                                    onClick = {
+                                        truth = value
+                                        if (taps.locksIn("$value", SystemClock.uptimeMillis())) {
+                                            onSubmit(Answer.TrueFalse(value))
+                                        } else {
+                                            onTap()
+                                        }
+                                    },
+                                )
+                            },
+                            layout = choiceLayout,
+                            enabled = !locked,
+                            onPeekChange = onPeekChange,
+                            modifier = Modifier
+                                .heightIn(max = maxChoicesHeight)
+                                .verticalScroll(rememberScrollState()),
+                        )
+                    }
+                    is PlayerQuestion.Identification -> CleanAnswerField(
+                        value = (received?.answer as? Answer.Text)?.text ?: text,
+                        onValueChange = { text = it.take(QuestionDraft.MAX_ANSWER_LENGTH) },
+                        enabled = !locked,
+                    )
+                }
+
+                if (received == null && sendingThis == null && live.isOpen) {
+                    when {
+                        question !is PlayerQuestion.Identification && input == AnswerInput.LOCK_ON_TAP -> Text(
+                            "Your first tap is your answer.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                             textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        !externalActions -> HiveButton(
+                            text = "Confirm",
+                            onClick = { answer?.let(onSubmit) },
+                            enabled = answer != null,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    RevealedAnswer(live)
                 }
-            }
-        }
-
-        // Bottom-anchored choices or clean system-keyboard typing box.
-        when (question) {
-            is PlayerQuestion.MultipleChoice -> {
-                val selected = (received?.answer as? Answer.SelectedChoice)?.choiceId?.value ?: choice
-                ChoiceGrid(
-                    options = question.choices.mapIndexed { index, option ->
-                        ChoiceOption(
-                            id = option.id.value,
-                            letter = choiceLetter(index),
-                            text = option.text,
-                            state = answerTileState(
-                                selected = selected == option.id.value,
-                                correct = live.isCorrect(Answer.SelectedChoice(option.id)),
-                            ),
-                            onClick = {
-                                choice = option.id.value
-                                if (taps.locksIn(option.id.value, SystemClock.uptimeMillis())) {
-                                    onSubmit(Answer.SelectedChoice(option.id))
-                                } else {
-                                    onTap()
-                                }
-                            },
-                        )
-                    },
-                    layout = choiceLayout,
-                    enabled = !locked,
-                    onPeekChange = onPeekChange,
-                )
-            }
-            is PlayerQuestion.TrueFalse -> {
-                val selected = (received?.answer as? Answer.TrueFalse)?.value ?: truth
-                ChoiceGrid(
-                    options = listOf(true, false).map { value ->
-                        ChoiceOption(
-                            id = "$value",
-                            letter = if (value) "T" else "F",
-                            text = if (value) "True" else "False",
-                            state = answerTileState(
-                                selected = selected == value,
-                                correct = live.isCorrect(Answer.TrueFalse(value)),
-                            ),
-                            onClick = {
-                                truth = value
-                                if (taps.locksIn("$value", SystemClock.uptimeMillis())) {
-                                    onSubmit(Answer.TrueFalse(value))
-                                } else {
-                                    onTap()
-                                }
-                            },
-                        )
-                    },
-                    layout = choiceLayout,
-                    enabled = !locked,
-                    onPeekChange = onPeekChange,
-                )
-            }
-            is PlayerQuestion.Identification -> CleanAnswerField(
-                value = (received?.answer as? Answer.Text)?.text ?: text,
-                onValueChange = { text = it.take(QuestionDraft.MAX_ANSWER_LENGTH) },
-                enabled = !locked,
-            )
-        }
-
-        if (received == null && sendingThis == null && live.isOpen) {
-            when {
-                question !is PlayerQuestion.Identification && input == AnswerInput.LOCK_ON_TAP -> Text(
-                    "Your first tap is your answer.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                !externalActions -> HiveButton(
-                    text = "Confirm",
-                    onClick = { answer?.let(onSubmit) },
-                    enabled = answer != null,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
