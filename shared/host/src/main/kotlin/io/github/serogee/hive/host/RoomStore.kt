@@ -47,6 +47,7 @@ data class RoomRecord(
     /** The most Players that can be in the room at one time, or null for no limit. */
     val maxPlayers: Int? = null,
     val hostAvatar: BeeAvatar? = null,
+    val showLeaderboardBetweenQuestions: Boolean = true,
 ) {
     val progress: Progress get() = Progress(status, questionIndex, questionOpen, questionOpenedAt)
 
@@ -76,6 +77,7 @@ data class RoomRecord(
         maxPlayers = maxPlayers,
         createdAt = createdAt,
         hostAvatar = hostAvatar,
+        showLeaderboardBetweenQuestions = showLeaderboardBetweenQuestions,
     )
 
     /**

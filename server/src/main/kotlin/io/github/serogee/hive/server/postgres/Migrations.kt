@@ -24,6 +24,7 @@ object Migrations {
         "V5__session_shuffle.sql",
         "V6__player_limit.sql",
         "V7__avatars.sql",
+        "V8__live_standings.sql",
     )
 
     private const val LOCK = 4_715_001L

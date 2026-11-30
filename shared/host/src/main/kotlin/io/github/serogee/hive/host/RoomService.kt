@@ -11,6 +11,7 @@ import io.github.serogee.hive.core.api.LiveQuestion
 import io.github.serogee.hive.core.api.PlayerQuestion
 import io.github.serogee.hive.core.api.QuestionResult
 import io.github.serogee.hive.core.api.RoomResults
+import io.github.serogee.hive.core.api.StandingsEntry
 import io.github.serogee.hive.core.api.SubmitAnswerRequest
 import io.github.serogee.hive.core.api.correctAnswer
 import io.github.serogee.hive.core.api.describe
@@ -41,6 +42,7 @@ import io.github.serogee.hive.core.editor.QuestionDraft
 import io.github.serogee.hive.core.editor.StackValidation
 import io.github.serogee.hive.core.editor.toDraft
 import io.github.serogee.hive.core.model.AdmissionPolicy
+import io.github.serogee.hive.core.model.QuestionId
 import io.github.serogee.hive.core.model.withDuration
 import io.github.serogee.hive.core.model.AccountId
 import io.github.serogee.hive.core.model.Answer
@@ -236,6 +238,7 @@ class RoomService(
                 shuffleChoices = request.shuffleChoices,
                 maxPlayers = request.maxPlayers,
                 hostAvatar = hostAvatar,
+                showLeaderboardBetweenQuestions = request.showLeaderboardBetweenQuestions,
             )
             val host = ParticipantRecord(
                 id = ParticipantId(UUID.randomUUID().toString()),
@@ -522,6 +525,7 @@ class RoomService(
             shuffleQuestions = command.shuffleQuestions ?: room.shuffleQuestions,
             shuffleChoices = command.shuffleChoices ?: room.shuffleChoices,
             maxPlayers = maxPlayers,
+            showLeaderboardBetweenQuestions = command.showLeaderboardBetweenQuestions ?: room.showLeaderboardBetweenQuestions,
             revision = room.revision + 1,
         )
         store.updateSettings(updated)
@@ -752,9 +756,16 @@ class RoomService(
         val status = room.effectiveStatus(now)
         val live = if (status == RoomStatus.LIVE && index != null) {
             val question = room.questionAt(index)
-            val answers = store.submissions(room.id).filter { it.questionId == question.id }
+            val allSubmissions = store.submissions(room.id)
+            val answers = allSubmissions.filter { it.questionId == question.id }
             val open = room.acceptsAnswers(now)
             val reveal = you.role == RoomRole.HOST || (room.revealPolicy == RevealPolicy.AFTER_EACH_QUESTION && !open)
+            val showStandings = !open && (you.role == RoomRole.HOST || (room.showLeaderboardBetweenQuestions && room.revealPolicy == RevealPolicy.AFTER_EACH_QUESTION))
+            val standings = if (showStandings) {
+                buildStandings(room, participants, allSubmissions, question.id, index)
+            } else {
+                emptyList()
+            }
             LiveQuestion(
                 question = room.playerQuestion(question, index + 1, you),
                 isOpen = open,
@@ -766,6 +777,7 @@ class RoomService(
                 serverTime = now,
                 correctAnswer = if (reveal) question.correctAnswer() else null,
                 explanation = if (reveal) question.explanation else null,
+                standings = standings,
             )
         } else {
             null
@@ -818,8 +830,12 @@ class RoomService(
             null
         }
         val progress = if (you.role == RoomRole.HOST) {
+            val rankedPlayers = players.map { RankedPlayer(it.id, it.displayName, isGuest = it.accountId == null, avatar = it.avatar) }
+            val graded = submissions.map { GradedAnswer(it.participantId, it.correct, it.points, it.speedBonusTenths, it.responseMillis) }
+            val boardByPlayer = Leaderboard.build(rankedPlayers, graded, timeTiebreak = room.timeTiebreak).associateBy { it.participantId }
             players.map { player ->
                 val attemptOf = attempts[player.id]
+                val board = boardByPlayer[player.id]
                 PlayerProgressView(
                     participantId = player.id,
                     displayName = player.displayName,
@@ -827,6 +843,11 @@ class RoomService(
                     answeredCount = submissions.count { it.participantId == player.id },
                     finished = attemptOf?.finished == true,
                     avatar = player.avatar,
+                    correctCount = board?.correctCount ?: 0,
+                    score = board?.score ?: 0,
+                    speedBonusTenths = board?.speedBonusTenths ?: 0,
+                    totalTenths = board?.totalTenths ?: 0,
+                    rank = board?.rank ?: 0,
                 )
             }
         } else {
@@ -841,6 +862,46 @@ class RoomService(
             attempt = attempt,
             progress = progress,
         )
+    }
+
+    private fun buildStandings(
+        room: RoomRecord,
+        participants: List<ParticipantRecord>,
+        allSubmissions: List<SubmissionRecord>,
+        currentQuestionId: QuestionId,
+        currentIndex: Int,
+    ): List<StandingsEntry> {
+        val players = participants.filter { it.role == RoomRole.PLAYER }
+        if (players.isEmpty()) return emptyList()
+        val rankedPlayers = players.map { RankedPlayer(it.id, it.displayName, isGuest = it.accountId == null, avatar = it.avatar) }
+        val gradedAll = allSubmissions.map { GradedAnswer(it.participantId, it.correct, it.points, it.speedBonusTenths, it.responseMillis) }
+        val currentBoard = Leaderboard.build(rankedPlayers, gradedAll, timeTiebreak = room.timeTiebreak)
+        val previousRanks = if (currentIndex > 0) {
+            val priorGraded = allSubmissions
+                .filter { it.questionId != currentQuestionId }
+                .map { GradedAnswer(it.participantId, it.correct, it.points, it.speedBonusTenths, it.responseMillis) }
+            Leaderboard.build(rankedPlayers, priorGraded, timeTiebreak = room.timeTiebreak).associate { it.participantId to it.rank }
+        } else {
+            emptyMap()
+        }
+        val lastByPlayer = allSubmissions.filter { it.questionId == currentQuestionId }.associateBy { it.participantId }
+        return currentBoard.map { entry ->
+            val last = lastByPlayer[entry.participantId]
+            StandingsEntry(
+                participantId = entry.participantId,
+                displayName = entry.displayName,
+                isGuest = entry.isGuest,
+                score = entry.score,
+                rank = entry.rank,
+                correctCount = entry.correctCount,
+                answeredCount = entry.answeredCount,
+                speedBonusTenths = entry.speedBonusTenths,
+                totalTenths = entry.totalTenths,
+                previousRank = previousRanks[entry.participantId],
+                lastPointsTenths = last?.let { it.points * 10 + it.speedBonusTenths } ?: 0,
+                avatar = entry.avatar,
+            )
+        }
     }
     /**
      * [question] as [you] see it at [number]. When the room shuffles choices, each Player gets the choices

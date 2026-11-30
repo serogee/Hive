@@ -57,6 +57,7 @@ data class LocalRoomEntity(
     @ColumnInfo(defaultValue = "0") val shuffleChoices: Boolean = false,
     val maxPlayers: Int? = null,
     @ColumnInfo(defaultValue = "NULL") val hostAvatarJson: String? = null,
+    @ColumnInfo(defaultValue = "1") val showLeaderboardBetweenQuestions: Boolean = true,
 )
 
 @Entity(
@@ -150,7 +151,8 @@ interface LocalRoomDao {
     @Query(
         "UPDATE local_rooms SET title = :title, admission = :admission, stackJson = :stackJson, deadlineAt = :deadlineAt, " +
             "revealPolicy = :revealPolicy, speedScoring = :speedScoring, timeTiebreak = :timeTiebreak, " +
-            "shuffleQuestions = :shuffleQuestions, shuffleChoices = :shuffleChoices, maxPlayers = :maxPlayers, revision = :revision WHERE id = :id",
+            "shuffleQuestions = :shuffleQuestions, shuffleChoices = :shuffleChoices, maxPlayers = :maxPlayers, " +
+            "showLeaderboardBetweenQuestions = :showLeaderboardBetweenQuestions, revision = :revision WHERE id = :id",
     )
     suspend fun setSettings(
         id: String,
@@ -164,6 +166,7 @@ interface LocalRoomDao {
         shuffleQuestions: Boolean,
         shuffleChoices: Boolean,
         maxPlayers: Int?,
+        showLeaderboardBetweenQuestions: Boolean,
         revision: Long,
     )
 
@@ -263,6 +266,7 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         shuffleQuestions = room.shuffleQuestions,
         shuffleChoices = room.shuffleChoices,
         maxPlayers = room.maxPlayers,
+        showLeaderboardBetweenQuestions = room.showLeaderboardBetweenQuestions,
         revision = room.revision,
     )
 
@@ -344,6 +348,7 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         shuffleChoices = shuffleChoices,
         maxPlayers = maxPlayers,
         hostAvatarJson = hostAvatar?.let { HiveJson.encodeToString(BeeAvatar.serializer(), it) },
+        showLeaderboardBetweenQuestions = showLeaderboardBetweenQuestions,
     )
 
     private fun LocalRoomEntity.toRecord() = RoomRecord(
@@ -371,6 +376,7 @@ class LocalRoomStore(private val dao: LocalRoomDao) : RoomStore {
         hostAvatar = hostAvatarJson?.let {
             runCatching { HiveJson.decodeFromString(BeeAvatar.serializer(), it).sanitized() }.getOrNull()
         },
+        showLeaderboardBetweenQuestions = showLeaderboardBetweenQuestions,
     )
 
     private fun ParticipantRecord.toEntity(sequence: Long) = LocalParticipantEntity(

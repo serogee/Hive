@@ -98,7 +98,7 @@ class DemoDatabase private constructor(private val connection: Connection) : Aut
             }
         }
 
-        const val SCHEMA_VERSION = 9
+        const val SCHEMA_VERSION = 10
 
         private val SCHEMA = listOf(
             """
@@ -140,7 +140,8 @@ class DemoDatabase private constructor(private val connection: Connection) : Aut
                 shuffle_questions INTEGER NOT NULL DEFAULT 0,
                 shuffle_choices INTEGER NOT NULL DEFAULT 0,
                 max_players INTEGER,
-                host_avatar_json TEXT
+                host_avatar_json TEXT,
+                show_leaderboard_between_questions INTEGER NOT NULL DEFAULT 1
             )
             """,
             """
