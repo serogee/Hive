@@ -29,3 +29,17 @@ internal fun historyDate(
         else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
     }
 }
+
+/** Compact capitalized date shown on session cards: "Today, 4:15 PM", "Yesterday", or the date itself. */
+internal fun sessionDate(
+    epochMillis: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+    today: LocalDate = LocalDate.now(zone),
+): String {
+    val moment = Instant.ofEpochMilli(epochMillis).atZone(zone)
+    return when (moment.toLocalDate()) {
+        today -> "Today, ${moment.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))}"
+        today.minusDays(1) -> "Yesterday"
+        else -> moment.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    }
+}
