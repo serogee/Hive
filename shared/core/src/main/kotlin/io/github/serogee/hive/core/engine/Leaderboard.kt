@@ -45,6 +45,7 @@ object Leaderboard {
                 totalTenths = points * 10 + bonus,
                 answerTimeMillis = if (correct.all { it.responseMillis != null }) correct.sumOf { it.responseMillis ?: 0 } else null,
                 avatar = player.avatar,
+                answeredCount = own.size,
             )
         }
 
