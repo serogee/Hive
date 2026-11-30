@@ -108,6 +108,7 @@ fun HostSetupScreen(stackId: StackId, onEdit: () -> Unit, onSignIn: () -> Unit, 
     var speedScoring by rememberSaveable { mutableStateOf(false) }
     var timeTiebreak by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var revealAfterEach by rememberSaveable { mutableStateOf(false) }
+    var showLeaderboardBetweenQuestions by rememberSaveable { mutableStateOf(true) }
     var shuffleQuestions by rememberSaveable { mutableStateOf(false) }
     var shuffleChoices by rememberSaveable { mutableStateOf(false) }
     var deadlineMinutes by rememberSaveable { mutableStateOf("") }
@@ -230,6 +231,21 @@ fun HostSetupScreen(stackId: StackId, onEdit: () -> Unit, onSignIn: () -> Unit, 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (mode == RoomMode.DISCUSSION) {
+                ToggleRow("Show leaderboard between questions", showLeaderboardBetweenQuestions) { showLeaderboardBetweenQuestions = it }
+                Text(
+                    when {
+                        showLeaderboardBetweenQuestions && revealAfterEach ->
+                            "Players can view live standings after each question closes."
+                        showLeaderboardBetweenQuestions ->
+                            "You see live standings between questions. Turn on answer reveal above to also show them to Players."
+                        else ->
+                            "Only you see standings between questions; Players see the leaderboard when the quiz ends."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             Spacer(Modifier.height(4.dp))
             HiveTextField(
@@ -275,7 +291,18 @@ fun HostSetupScreen(stackId: StackId, onEdit: () -> Unit, onSignIn: () -> Unit, 
                 val deadline = deadlineMinutes.toLongOrNull()?.takeIf { it > 0 }?.let { System.currentTimeMillis() + it * 60_000 }
                 val revealPolicy = if (revealAfterEach) RevealPolicy.AFTER_EACH_QUESTION else RevealPolicy.AT_END
                 val maxPlayers = (limit as? PlayerLimitInput.Limit)?.players
-                val options = RoomOptions(mode, effectiveAdmission, speedScoring, tiebreak, deadline, revealPolicy, shuffleQuestions, shuffleChoices, maxPlayers)
+                val options = RoomOptions(
+                    mode = mode,
+                    admission = effectiveAdmission,
+                    speedScoring = speedScoring,
+                    timeTiebreak = tiebreak,
+                    deadlineAt = deadline,
+                    revealPolicy = revealPolicy,
+                    shuffleQuestions = shuffleQuestions,
+                    shuffleChoices = shuffleChoices,
+                    maxPlayers = maxPlayers,
+                    showLeaderboardBetweenQuestions = showLeaderboardBetweenQuestions,
+                )
                 val hostAvatar = if (onPhone && (!useMyName || myName == null)) BeeAvatar.fromName(name.trim()) else currentCustomAvatar
                 viewModel.create(stack, options, onPhone, name.trim(), hostAvatar)
             },

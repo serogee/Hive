@@ -32,21 +32,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.serogee.hive.core.api.HostCommand
 import io.github.serogee.hive.core.api.LiveQuestion
 import io.github.serogee.hive.core.api.PlayerQuestion
 import io.github.serogee.hive.core.api.describe
 import io.github.serogee.hive.core.editor.QuestionDraft
+import io.github.serogee.hive.core.engine.SpeedBonus
 import io.github.serogee.hive.core.model.Answer
+import io.github.serogee.hive.core.model.BeeAvatar
+import io.github.serogee.hive.core.model.ParticipantId
 import io.github.serogee.hive.core.model.QuestionId
 import io.github.serogee.hive.ui.common.AnswerInput
+import io.github.serogee.hive.ui.common.AnswerProgressBar
 import io.github.serogee.hive.ui.common.AnswerTaps
 import io.github.serogee.hive.ui.common.AnswerTile
+import io.github.serogee.hive.ui.common.Caption
 import io.github.serogee.hive.ui.common.ChoiceGrid
 import io.github.serogee.hive.ui.common.ChoiceOption
 import io.github.serogee.hive.ui.common.CleanAnswerField
+import io.github.serogee.hive.ui.common.HexBadge
+import io.github.serogee.hive.ui.common.HexBeeAvatar
 import io.github.serogee.hive.ui.common.HiveButton
 import io.github.serogee.hive.ui.common.HiveButtonStyle
 import io.github.serogee.hive.ui.common.HiveDialog
@@ -59,6 +68,9 @@ import io.github.serogee.hive.ui.common.TagPill
 import io.github.serogee.hive.ui.common.VerdictBox
 import io.github.serogee.hive.ui.common.answerTileState
 import io.github.serogee.hive.ui.common.choiceLetter
+import io.github.serogee.hive.ui.theme.Graphite
+import io.github.serogee.hive.ui.theme.Honey
+import io.github.serogee.hive.ui.theme.answerColors
 import io.github.serogee.hive.ui.theme.hiveColors
 import kotlinx.coroutines.delay
 
@@ -221,6 +233,114 @@ fun HostLiveContent(
             onDismiss = { confirm = null },
             danger = true,
         )
+    }
+}
+
+/** Live standings shown on the Standings tab once a Discussion question closes. */
+@Composable
+fun DiscussionStandingsContent(
+    live: LiveQuestion,
+    youId: ParticipantId,
+    isHost: Boolean,
+    busy: Boolean,
+    onCommand: (HostCommand) -> Unit,
+    scrollable: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val isLast = live.question.number == live.questionCount
+    val answers = MaterialTheme.answerColors
+    val containerModifier = if (scrollable) {
+        modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+    } else {
+        modifier.fillMaxWidth()
+    }
+
+    Column(
+        modifier = containerModifier,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Caption("Standings after Question ${live.question.number} of ${live.questionCount}")
+        live.standings.forEach { entry ->
+            val isFirst = entry.rank == 1 && entry.totalTenths > 0
+            val isMe = entry.participantId == youId
+            val wrongCount = (entry.answeredCount - entry.correctCount).coerceAtLeast(0)
+            val rankChange = entry.previousRank?.let { it - entry.rank } ?: 0
+            val deltaText = when {
+                rankChange > 0 -> "▲$rankChange"
+                rankChange < 0 -> "▼${-rankChange}"
+                else -> null
+            }
+            val lastGain = if (entry.lastPointsTenths > 0) " · +${SpeedBonus.format(entry.lastPointsTenths)} pts" else ""
+            SleekCard(active = isMe) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HexBadge(
+                        text = "${entry.rank}",
+                        size = 32.dp,
+                        color = if (isFirst) Honey else MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = if (isFirst) Graphite else MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    HexBeeAvatar(
+                        avatar = entry.avatar ?: BeeAvatar.fromName(entry.displayName),
+                        size = 36.dp,
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = entry.displayName + if (isMe) " (you)" else "",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (isMe) FontWeight.Bold else FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (deltaText != null) {
+                                Text(
+                                    text = deltaText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (rankChange > 0) answers.right.text else answers.wrong.text,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${entry.correctCount}/${live.question.number} correct$lastGain",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    TagPill(
+                        text = "${SpeedBonus.format(entry.totalTenths)} pts",
+                        selected = isFirst,
+                    )
+                }
+                AnswerProgressBar(
+                    correct = entry.correctCount,
+                    wrong = wrongCount,
+                    total = live.questionCount,
+                )
+            }
+        }
+        if (isHost) {
+            Spacer(Modifier.height(4.dp))
+            HiveButton(
+                text = if (isLast) "End Quiz and Show Results" else "Next Question",
+                onClick = { onCommand(if (isLast) HostCommand.EndRoom else HostCommand.NextQuestion) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
