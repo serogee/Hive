@@ -11,7 +11,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +26,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -39,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,7 +52,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -94,7 +102,7 @@ data class PeekOption(
 )
 
 /** The letter and the check have equal room, so that the answer between them is centered. */
-private val SideWidth = 34.dp
+private val SideWidth = 36.dp
 
 /** A choice, with its letter on the left, its text in the center, and a check or a cross on the right. */
 @Composable
@@ -116,6 +124,7 @@ fun AnswerTile(
     val selected = state == AnswerTileState.SELECTED
     val scheme = MaterialTheme.colorScheme
     var truncated by remember(text, maxLines) { mutableStateOf(false) }
+    val showPeek = truncated && onPeekChange != null
 
     Surface(
         modifier = modifier
@@ -138,20 +147,24 @@ fun AnswerTile(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(SideWidth), contentAlignment = Alignment.CenterStart) {
-                HexBadge(
-                    text = letter,
-                    size = 34.dp,
-                    color = when {
-                        tone != null -> tone.chip
-                        selected -> Honey
-                        else -> scheme.background
-                    },
-                    contentColor = when {
-                        tone != null -> tone.onChip
-                        selected -> Graphite
-                        else -> scheme.onBackground
-                    },
-                )
+                if (tone != null && showPeek) {
+                    VerdictBadge(right = state == AnswerTileState.RIGHT, size = 34.dp, tone = tone)
+                } else {
+                    HexBadge(
+                        text = letter,
+                        size = 34.dp,
+                        color = when {
+                            tone != null -> tone.chip
+                            selected -> Honey
+                            else -> scheme.background
+                        },
+                        contentColor = when {
+                            tone != null -> tone.onChip
+                            selected -> Graphite
+                            else -> scheme.onBackground
+                        },
+                    )
+                }
             }
             Text(
                 text = text,
@@ -164,11 +177,12 @@ fun AnswerTile(
             )
             Box(Modifier.width(SideWidth), contentAlignment = Alignment.CenterEnd) {
                 when {
-                    truncated && onPeekChange != null -> HoldPeekIcon(
+                    showPeek -> HoldPeekIcon(
                         letter = letter,
                         text = text,
                         tint = tone?.text ?: if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                         onPeekChange = onPeekChange,
+                        hitSize = SideWidth,
                     )
                     tone != null -> VerdictBadge(right = state == AnswerTileState.RIGHT, tone = tone)
                 }
@@ -178,7 +192,7 @@ fun AnswerTile(
 }
 
 /**
- * Variation B two-column tile: hex badge centered above clamped answer text, with a borderless
+ * Two-column choice tile: hex badge centered above clamped answer text, with a borderless
  * top-right expand arrow icon shown only when [text] is truncated.
  */
 @Composable
@@ -252,9 +266,8 @@ fun VerticalChoiceTile(
                     text = text,
                     tint = tone?.text ?: if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                     onPeekChange = onPeekChange,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 2.dp, end = 2.dp),
+                    hitSize = 40.dp,
+                    modifier = Modifier.align(Alignment.TopEnd),
                 )
             }
         }
@@ -272,17 +285,24 @@ private fun HoldPeekIcon(
     tint: Color,
     onPeekChange: (PeekOption?) -> Unit,
     modifier: Modifier = Modifier,
+    hitSize: Dp = 36.dp,
 ) {
     Box(
         modifier = modifier
-            .size(28.dp)
+            .size(hitSize)
+            .semantics { contentDescription = "Hold to view full option" }
             .pointerInput(letter, text) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
                     onPeekChange(PeekOption(letter, text))
                     try {
-                        waitForUpOrCancellation()?.consume()
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { it.consume() }
+                            pressed = event.changes.any { it.pressed }
+                        }
                     } finally {
                         onPeekChange(null)
                     }
@@ -292,7 +312,7 @@ private fun HoldPeekIcon(
     ) {
         Icon(
             imageVector = Icons.Outlined.OpenInFull,
-            contentDescription = "Hold to view full option",
+            contentDescription = null,
             tint = tint,
             modifier = Modifier.size(15.dp),
         )
@@ -314,16 +334,18 @@ fun ChoiceGrid(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEach { option ->
-                AnswerTile(
-                    letter = option.letter,
-                    text = option.text,
-                    state = option.state,
-                    onClick = option.onClick,
-                    enabled = enabled,
-                    maxLines = 2,
-                    onPeekChange = onPeekChange,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                key(option.id) {
+                    AnswerTile(
+                        letter = option.letter,
+                        text = option.text,
+                        state = option.state,
+                        onClick = option.onClick,
+                        enabled = enabled,
+                        maxLines = 2,
+                        onPeekChange = onPeekChange,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
         ChoiceLayout.TWO_COLUMNS -> Column(
@@ -338,17 +360,19 @@ fun ChoiceGrid(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     row.forEach { option ->
-                        VerticalChoiceTile(
-                            letter = option.letter,
-                            text = option.text,
-                            state = option.state,
-                            onClick = option.onClick,
-                            enabled = enabled,
-                            onPeekChange = onPeekChange,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        )
+                        key(option.id) {
+                            VerticalChoiceTile(
+                                letter = option.letter,
+                                text = option.text,
+                                state = option.state,
+                                onClick = option.onClick,
+                                enabled = enabled,
+                                onPeekChange = onPeekChange,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            )
+                        }
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -376,44 +400,45 @@ fun OptionPeekOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.52f))
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 24.dp, vertical = 32.dp),
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedVisibility(
-                visible = peek != null,
-                enter = fadeIn(tween(180)) + scaleIn(tween(210, easing = FastOutSlowInEasing), initialScale = 0.90f),
-                exit = fadeOut(tween(150)) + scaleOut(tween(160, easing = FastOutSlowInEasing), targetScale = 0.90f),
+            val content = displayed ?: return@Box
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateEnterExit(
+                        enter = scaleIn(tween(210, easing = FastOutSlowInEasing), initialScale = 0.90f),
+                        exit = scaleOut(tween(160, easing = FastOutSlowInEasing), targetScale = 0.90f),
+                    ),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(2.dp, Honey),
             ) {
-                val content = displayed ?: return@AnimatedVisibility
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = BorderStroke(2.dp, Honey),
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            HexBadge(
-                                text = content.letter,
-                                size = 30.dp,
-                                color = Honey,
-                                contentColor = Graphite,
-                            )
-                            Caption("Full option", color = MaterialTheme.colorScheme.primary)
-                        }
-                        Text(
-                            text = content.text,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        HexBadge(
+                            text = content.letter,
+                            size = 30.dp,
+                            color = Honey,
+                            contentColor = Graphite,
                         )
+                        Caption("Full option", color = MaterialTheme.colorScheme.primary)
                     }
+                    Text(
+                        text = content.text,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         }
@@ -430,7 +455,9 @@ fun CleanAnswerField(
     onValueChange: (String) -> Unit,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    contentDescription: String = "Your answer",
 ) {
+    val focusManager = LocalFocusManager.current
     val borderColor = if (enabled) MaterialTheme.hiveColors.border else MaterialTheme.colorScheme.outline
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -446,10 +473,22 @@ fun CleanAnswerField(
             maxLines = 4,
             textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(Honey),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .semantics { this.contentDescription = contentDescription },
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    innerTextField()
+                }
+            },
         )
     }
 }
