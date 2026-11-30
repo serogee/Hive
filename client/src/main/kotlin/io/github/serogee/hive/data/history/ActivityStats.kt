@@ -14,7 +14,7 @@ data class ActivityStats(
     val roomsHosted: Int,
     /** Days in a row with a finished review or a quiz, up to today or yesterday. */
     val streakDays: Int,
-    /** Correct answers out of all, in percent, over finished reviews and played quizzes. Null without any. */
+    /** Correct answers out of all, in percent, over finished quiz reviews and played quizzes. Null without any. */
     val averagePercent: Int?,
     /** Monday to Sunday of this week: whether each day had a finished review or a quiz. */
     val weekActive: List<Boolean> = List(7) { false },

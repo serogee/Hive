@@ -521,7 +521,7 @@ private fun StreakCard(stats: ActivityStats) {
     }
 }
 
-/** Option 3: Honey Spine Stat Card for the Account Activity 2x2 metric grid. */
+/** Stat card with a honey accent spine for the Account Activity 2x2 metric grid. */
 @Composable
 private fun ActivityStatCard(
     tag: String,
@@ -610,12 +610,19 @@ private fun historyEntries(reviews: List<FinishedReview>, quizzes: List<QuizResu
 
 @Composable
 private fun ReviewCard(review: FinishedReview, stackDeleted: Boolean = false, onClick: () -> Unit) {
-    val mode = if (review.attempt.settings.mode == ReviewMode.QUIZ) "Quiz review" else "Flashcard review"
+    val isQuiz = review.attempt.settings.mode == ReviewMode.QUIZ
+    val mode = if (isQuiz) "Quiz review" else "Flashcard review"
     val suffix = if (stackDeleted) ", stack deleted" else ""
+    val badge = if (isQuiz) {
+        review.score
+    } else {
+        val reviewed = review.attempt.answeredCount
+        if (reviewed == 1) "1 card" else "$reviewed cards"
+    }
     HistoryRow(
         title = review.attempt.stack.title.ifBlank { "Untitled stack" },
         meta = "${historyDate(review.finishedAt)}, $mode$suffix",
-        score = review.score,
+        score = badge,
         onClick = onClick,
     )
 }
