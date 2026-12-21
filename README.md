@@ -13,6 +13,9 @@
   </a>
 </p>
 
+> [!WARNING]
+> Yahallow! Hive is still in active development and may contain bugs. Check [known issues](https://github.com/serogee/Hive/issues), and [open an issue](https://github.com/serogee/Hive/issues/new) if anything breaks or feels off. Haven't defined a contribution convention yet, but feel free to do so!
+
 Hive is an offline-first Android app for creating question stacks, reviewing them solo, and hosting multiplayer quizzes over a local network or an online server.
 
 **[Download the latest release](https://github.com/serogee/Hive/releases/latest)** · [Release notes](releases) · [Evaluation benchmarks](evaluation/README.md)
